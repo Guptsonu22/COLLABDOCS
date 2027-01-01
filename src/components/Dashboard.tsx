@@ -90,7 +90,8 @@ export function Dashboard({
         return;
       }
       event.preventDefault();
-      searchInputRef.current?.focus();
+      // Defer focus to the next macrotask so browsers never insert the "/" character into the search box.
+      window.setTimeout(() => searchInputRef.current?.focus(), 0);
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
