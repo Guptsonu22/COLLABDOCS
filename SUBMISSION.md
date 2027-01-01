@@ -5,7 +5,7 @@
 - **Role**: AI-Native Full Stack Product Engineer (Ajaia LLC)
 - **Live Deployment URL**: https://collabdocs-cdcj.onrender.com (Render Free web service, Node `26.15.1`, verified live `2027-01-01`; ephemeral SQLite resets on sleep/redeploy, persistent `/var/data` disk configured in [`render.yaml`](./render.yaml))
 - **GitHub URL**: https://github.com/Guptsonu22/COLLABDOCS
-- **Google Drive URL**: `[ADD_GOOGLE_DRIVE_FOLDER_URL]`
+- **Google Drive URL**: https://drive.google.com/drive/folders/10vz0ezxNwUCvaBt4IGUYe_Kv6U8un8ce?usp=drive_link
 - **Walkthrough Video URL**: https://drive.google.com/file/d/1BmTCdMmkKwtHM9-lYA_zI7Mw8OkNTLKa/view?usp=sharing (also saved in [`walkthrough_url.txt`](./walkthrough_url.txt))
 
 ## Documentation & Reports
@@ -115,8 +115,7 @@ Starter documents seeded on a fresh SQLite database:
 
 ## Incomplete Items & Remaining Manual Steps
 
-1. **Upload the submission package** (excluding `node_modules/` and `data/`) to Google Drive and update the Google Drive URL placeholder above.
-2. **Optional durable storage upgrade**: Current live deployment uses Render's Free tier (no card required for reviewers; SQLite resets on sleep/restart). Upgrade to Starter plan + `/var/data` disk via [`render.yaml`](./render.yaml) if persistent live production storage is needed beyond assessment review.
+1. **Optional durable storage upgrade**: Current live deployment uses Render's Free tier (no card required for reviewers; SQLite resets on sleep/restart). Upgrade to Starter plan + `/var/data` disk via [`render.yaml`](./render.yaml) if persistent live production storage is needed beyond assessment review.
 
 ## What I Would Build Next (With Another 2 to 4 Hours)
 
