@@ -460,10 +460,12 @@ export function DocumentEditor({
                 size="sm"
                 onClick={() => void persistChanges(true)}
                 disabled={saveState === 'saving'}
+                aria-label="Save document"
                 title="Save document (Ctrl+S)"
+                className="px-2.5 min-[440px]:px-3"
               >
                 <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                Save
+                <span className="hidden min-[440px]:inline">Save</span>
               </Button>
             )}
 
