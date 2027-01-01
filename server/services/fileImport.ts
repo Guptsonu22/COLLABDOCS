@@ -22,6 +22,22 @@ export interface ParsedImportFile {
   extension: SupportedImportExtension;
 }
 
+const CONTROL_CHAR_PATTERN = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+
+function hasDisallowedMagicBytes(buffer: Buffer): boolean {
+  if (buffer.length >= 4) {
+    // Reject PDF, ELF executable, and ZIP/DOCX/JAR archives even if renamed to .txt/.md.
+    if (buffer.subarray(0, 5).toString('ascii') === '%PDF-') return true;
+    if (buffer[0] === 0x7f && buffer[1] === 0x45 && buffer[2] === 0x4c && buffer[3] === 0x46) {
+      return true;
+    }
+    if (buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function validateUploadedFile(
   file: Express.Multer.File | undefined,
   maxUploadBytes: number,
@@ -30,7 +46,22 @@ export function validateUploadedFile(
     throw new AppError(400, 'FILE_REQUIRED', 'Please choose a .txt or .md file to upload.');
   }
 
-  const originalName = path.basename(file.originalname ?? '').trim();
+  const rawName = file.originalname ?? '';
+  if (
+    rawName.includes('\0') ||
+    rawName.includes('/') ||
+    rawName.includes('\\') ||
+    rawName.includes('..') ||
+    /[\u0000-\u001F\u007F]/.test(rawName)
+  ) {
+    throw new AppError(
+      400,
+      'INVALID_FILENAME',
+      'Invalid filename. Remove path separators or special control characters and try again.',
+    );
+  }
+
+  const originalName = path.basename(rawName).trim();
   const ext = path.extname(originalName).toLowerCase() as SupportedImportExtension;
 
   if (!ALLOWED_EXTENSIONS.has(ext)) {
@@ -63,7 +94,7 @@ export function validateUploadedFile(
     );
   }
 
-  if (file.buffer.includes(0x00)) {
+  if (file.buffer.includes(0x00) || hasDisallowedMagicBytes(file.buffer)) {
     throw new AppError(
       400,
       'INVALID_TEXT_CONTENT',
@@ -84,6 +115,14 @@ export function validateUploadedFile(
 
   // Strip UTF-8 BOM if present and normalize line endings.
   const normalized = decoded.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+
+  if (CONTROL_CHAR_PATTERN.test(normalized)) {
+    throw new AppError(
+      400,
+      'INVALID_TEXT_CONTENT',
+      'File contains unsupported binary control characters. Only plain UTF-8 text files are allowed.',
+    );
+  }
 
   if (!normalized.trim()) {
     throw new AppError(

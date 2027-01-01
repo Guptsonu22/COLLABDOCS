@@ -9,11 +9,16 @@ export interface AppConfig {
   databasePath: string;
   maxUploadBytes: number;
   clientDistPath: string;
+  allowedOrigins: string[];
 }
 
 export function loadConfig(): AppConfig {
   const parsedPort = Number(process.env.PORT ?? '3001');
   const parsedMaxUpload = Number(process.env.MAX_UPLOAD_BYTES ?? String(1024 * 1024));
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
 
   return {
     port: Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 3001,
@@ -26,5 +31,6 @@ export function loadConfig(): AppConfig {
     clientDistPath: process.env.CLIENT_DIST_PATH
       ? path.resolve(process.env.CLIENT_DIST_PATH)
       : path.resolve(process.cwd(), 'dist'),
+    allowedOrigins,
   };
 }

@@ -11,8 +11,8 @@ const app = createApp({
   clientDistPath: config.clientDistPath,
 });
 
-const server = app.listen(config.port, () => {
-  console.log(`CollabDocs server listening on http://localhost:${config.port}`);
+const server = app.listen(config.port, '0.0.0.0', () => {
+  console.log(`CollabDocs server listening on http://0.0.0.0:${config.port}`);
   console.log(`Environment: ${config.nodeEnv}`);
   console.log(`SQLite database: ${config.databasePath}`);
 });

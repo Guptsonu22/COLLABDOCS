@@ -68,11 +68,29 @@ export function errorHandler(
     return;
   }
 
-  if (err instanceof SyntaxError && 'body' in err) {
+  if (
+    err instanceof SyntaxError &&
+    'body' in err
+  ) {
     res.status(400).json({
       error: {
         code: 'INVALID_JSON',
         message: 'Request body contains malformed JSON.',
+      },
+    });
+    return;
+  }
+
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'type' in err &&
+    (err as { type?: unknown }).type === 'entity.too.large'
+  ) {
+    res.status(413).json({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'Request payload exceeds the maximum allowed size (2 MB).',
       },
     });
     return;

@@ -40,7 +40,7 @@ A small `app_meta` sentinel prevents deleted starter documents from reappearing 
 
 ## Tech Stack
 
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, TipTap v2, Radix UI Dialog, Lucide icons.
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, TipTap v2, Radix UI (`Dialog`, `DropdownMenu`, `Select`), Lucide icons.
 - **Backend**: Node.js (>= 20), Express 4, TypeScript, Zod validation, Multer v2 (memory storage).
 - **Database**: SQLite via `better-sqlite3` (WAL mode, foreign keys enabled).
 - **Testing**: Vitest + Supertest with isolated temporary SQLite databases.
@@ -131,7 +131,7 @@ This repository includes a [`render.yaml`](./render.yaml) Blueprint for a single
 1. Push this repository to GitHub (or GitLab).
 2. In Render, choose **New + > Blueprint** and select the repository (or create a **Web Service** manually with the settings below):
    - **Runtime**: Node
-   - **Build Command**: `npm ci && npm run build`
+   - **Build Command**: `npm ci --include=dev && npm run build`
    - **Start Command**: `npm start`
    - **Health Check Path**: `/api/health`
    - **Persistent Disk**: Mount path `/var/data`, size `1 GB` (note: Render persistent disks require a Starter or higher web service instance).

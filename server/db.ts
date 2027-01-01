@@ -299,6 +299,7 @@ export function initDatabase(databasePath: string): AppDatabase {
   const db = new Database(databasePath);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  db.pragma('busy_timeout = 5000');
 
   runMigrations(db);
   seedDatabase(db);

@@ -27,6 +27,9 @@ export function mapUserRow(row: UserRow): User {
   };
 }
 
+const MAX_HEADER_LENGTH = 128;
+const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F]/;
+
 /**
  * Transparent mock authentication for the assessment demo.
  * Resolves the active seeded account from X-Demo-User-Id (or X-Demo-User-Email).
@@ -53,9 +56,37 @@ export function createDemoAuthMiddleware(db: AppDatabase) {
       return;
     }
 
-    const row = (
-      userIdHeader ? findById.get(userIdHeader) : findByEmail.get(userEmailHeader)
-    ) as UserRow | undefined;
+    if (
+      (userIdHeader &&
+        (userIdHeader.length > MAX_HEADER_LENGTH || CONTROL_CHAR_PATTERN.test(userIdHeader))) ||
+      (userEmailHeader &&
+        (userEmailHeader.length > MAX_HEADER_LENGTH || CONTROL_CHAR_PATTERN.test(userEmailHeader)))
+    ) {
+      next(
+        new AppError(400, 'INVALID_DEMO_USER_HEADER', 'Demo user header format is invalid.'),
+      );
+      return;
+    }
+
+    const rowById = userIdHeader ? (findById.get(userIdHeader) as UserRow | undefined) : undefined;
+    const rowByEmail = userEmailHeader
+      ? (findByEmail.get(userEmailHeader) as UserRow | undefined)
+      : undefined;
+
+    if (userIdHeader && userEmailHeader) {
+      if (!rowById || !rowByEmail || rowById.id !== rowByEmail.id) {
+        next(
+          new AppError(
+            400,
+            'DEMO_USER_CONFLICT',
+            'Conflicting X-Demo-User-Id and X-Demo-User-Email headers were provided.',
+          ),
+        );
+        return;
+      }
+    }
+
+    const row = rowById ?? rowByEmail;
 
     if (!row) {
       next(
