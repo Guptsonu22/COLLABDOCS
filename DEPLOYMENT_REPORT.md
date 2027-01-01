@@ -77,8 +77,8 @@ services:
 ## Local Build & Probe Results (Executed Now)
 
 - `npm run typecheck`: **PASS** (0 errors)
-- `npm test`: **PASS** (`5/5` files, `28/28` tests in `1.80s`)
-- `npm run build`: **PASS** (`dist/` `788.58 kB` JS / `244.74 kB` gzipped + `dist-server/`)
+- `npm test`: **PASS** (`5/5` files, `32/32` tests in `1.96s`)
+- `npm run build`: **PASS** (`index-*.js`: `448.64 kB` / `141.55 kB` gzipped + lazy `DocumentEditor-*.js`: `342.36 kB` / `104.19 kB` gzipped + `dist-server/`, zero chunk warnings)
 - Local production probe (`node dist-server/server/index.js`, `NODE_ENV=production`, temp DB on port `3095`):
   - `GET /api/health`: **200** `{"status":"ok","database":"connected","uptimeSeconds":1,"timestamp":"2027-01-01T08:15:35.294Z"}`
   - Security headers verified: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, `Strict-Transport-Security: max-age=31536000; includeSubDomains`
@@ -89,9 +89,8 @@ services:
 1. **Paid plan required for persistent disk**: `render.yaml` specifies `plan: starter` because Render persistent disks (`/var/data`) require a paid instance. Deploying on a free tier without a disk will wipe SQLite data on restart or spin-down.
 2. **Demo auth exposure on public URL**: The live Render URL uses transparent mock authentication (`sonu@example.com`, `rahul@example.com`) with no real login. Share it only for assessment review and do not store real/private user data.
 3. **Native module `better-sqlite3` build on Linux**: Render Node 20+ builds or fetches `better-sqlite3` during `npm ci --include=dev`. Check Render build logs on first deploy to confirm compilation succeeds cleanly.
-4. **High-severity dependency advisory**: `npm audit --omit=dev` flags `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`); mitigated locally by pre-Zod iterative size/depth/node bounds, deferred breaking upgrade to Zod v4.
+4. **Dependency advisories (`npm audit`)**: `zod < 4.6.6` (production high: `GHSA-mrhx-c7xc-m3w5`, mitigated via pre-Zod bounds checks) plus dev-only `vitest`/`@vitest/mocker`/`tinypool` advisories; breaking major upgrades deferred.
 5. **Single-instance SQLite & rate limiter**: Safe for one Starter instance; do not horizontally scale replicas while using local SQLite and in-memory rate limits.
-6. **Bundle size warning**: Vite warns that `dist/assets/*.js` is `788.58 kB` minified (`244.74 kB` gzipped) because TipTap/ProseMirror is eagerly bundled.
 
 ## Post-Deployment Live Verification Checklist (PENDING)
 

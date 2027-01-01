@@ -28,7 +28,7 @@ SQLite via better-sqlite3 (WAL, foreign_keys = ON, busy_timeout = 5000)
 
 - `src/main.tsx`: React root mount.
 - `src/index.css`: Tailwind CSS v4 design tokens (`#F6F5F1` canvas, `#1E4D45` pine accent, `Newsreader` serif + `DM Sans` sans), TipTap prose rules, search-cancel reset, focus-visible ring, and reduced-motion rules.
-- `src/App.tsx`: Top-level state for seeded users, active demo user (`localStorage` key `collabdocs.activeUserId`), History API routing (`/` and `/docs/:id` with `pushState`/`popstate`), document list fetching/debounced search, upload/share/delete dialogs, editor leave-guard hook, skip-to-main-content link, and dismissible toast notifications.
+- `src/App.tsx`: Top-level state for seeded users, active demo user (`localStorage` key `collabdocs.activeUserId`), History API routing (`/` and `/docs/:id` with `pushState`/`popstate`), lazy-loaded `DocumentEditor` (`React.lazy` + `Suspense`), `AbortController` + request-sequence guarded search fetching, upload/share/delete dialogs, editor leave-guard hook, skip-to-main-content link, and dismissible toast notifications.
 - `src/lib/`:
   - `api.ts`: Typed same-origin fetch wrapper attaching `X-Demo-User-Id`, encoding path params, and throwing structured `ApiClientError` instances (including safe handling of non-JSON gateway responses).
   - `markdownExport.ts`: Client-side TipTap JSON to Markdown converter and Blob download helper.
@@ -37,8 +37,8 @@ SQLite via better-sqlite3 (WAL, foreign_keys = ON, busy_timeout = 5000)
   - `AppHeader.tsx`: Brand mark, `Demo Auth` indicator, and accessible Radix `DropdownMenu` account switcher.
   - `Dashboard.tsx`: Workspace header (`Upload file`, `New document`), `/` and `Escape` search field, inline searching state, dual-section skeletons, empty/error retry states, and **Owned documents** / **Shared with me** grids.
   - `DocumentCard.tsx`: Title, role badge with icon, sharing/ownership metadata, excerpt, relative timestamp, word count, and share/delete actions.
-  - `DocumentEditor.tsx`: Sub-bar (back, role badge, save status, `Save`, `Export .md`, `Share`, owner-only `Delete`), TipTap editor instance with `selectionTick` tracking, hydration guard, debounced auto-save (`900 ms`), `Ctrl+S`/`Cmd+S`, `beforeunload`, `Stay and retry` / `Discard and leave` guard, retryable load error state, and read-only lock banner.
-  - `EditorToolbar.tsx`: Undo/redo, Normal text, H1, H2, Bold, Italic, Underline, Bullet list, Numbered list with live `aria-pressed`, `aria-keyshortcuts`, block indicator, and arrow-key roving focus.
+  - `DocumentEditor.tsx`: Sub-bar (back, role badge, save status, `Save`, `Export .md`, `Share`, owner-only `Delete`), TipTap editor instance, hydration guard, `AbortController` load cancellation, debounced auto-save (`900 ms`) with optimistic concurrency (`expectedUpdatedAt` -> `409 VERSION_CONFLICT` + `Reload latest`), `Ctrl+S`/`Cmd+S`, `beforeunload`, `Stay and retry` / `Discard and leave` guard, retryable load error state, and read-only lock banner.
+  - `EditorToolbar.tsx`: Undo/redo, Normal text, H1, H2, Bold, Italic, Underline, Bullet list, Numbered list subscribing directly to TipTap `selectionUpdate`/`transaction` via a compact boolean snapshot string (avoiding whole-editor rerenders), live `aria-pressed`, `aria-keyshortcuts`, block indicator, and arrow-key roving focus.
   - `ShareDialog.tsx`: Invite by email, Radix `Select` role picker (`Can view` / `Can edit`), role helper copy, demo email quick-pick chip, owner/collaborator list, inline role updates, and revoke button.
   - `UploadDialog.tsx`: Drag-and-drop and file-picker modal for `.txt` and `.md` (1 MB max), client pre-validation, custom title field, and clear error banners.
   - `ConfirmDialog.tsx`: Accessible confirmation modal used for document deletion and discarding failed unsaved edits.
@@ -76,7 +76,7 @@ All `/api/documents` endpoints require `X-Demo-User-Id` or `X-Demo-User-Email`. 
 | `POST /api/documents` | Active user | Creates doc owned by active user; mismatched `ownerId`/`owner_id` returns `403`. |
 | `POST /api/documents/import` | Active user | `multipart/form-data` (`file`, optional `title`, `files: 1`, `fields: 5`, `fieldSize: 1024`). Converts `.txt`/`.md` to new TipTap document. |
 | `GET /api/documents/:id` | Owner/Editor/Viewer | Returns full `DocumentDetail` with `contentJson` and `shares`. |
-| `PATCH /api/documents/:id` | Owner/Editor | Updates `title` and/or `contentJson`. Rejects viewers (`403`) and ownership changes (`403`). |
+| `PATCH /api/documents/:id` | Owner/Editor | Updates `title` and/or `contentJson` (`application/json` required, else `415`). Supports optional `expectedUpdatedAt` (`409 VERSION_CONFLICT` on stale update) and monotonic `updated_at`. Rejects viewers and ownership changes (`403`). |
 | `DELETE /api/documents/:id` | Owner only | Deletes document and cascades `document_shares` rows. |
 | `GET /api/documents/:id/shares` | Owner/Editor/Viewer | Returns owner + collaborator list. |
 | `POST /api/documents/:id/share` | Owner only | Upserts `viewer` or `editor` permission by demo email (`201` created, `200` updated). |
@@ -111,9 +111,9 @@ Indexes:
 
 ### Editing & Persistence Flow
 1. Opening `/docs/:id` loads `DocumentDetail` from SQLite while `isHydratingRef` blocks `onUpdate` callbacks during `editor.commands.setContent(loaded.contentJson, false)`.
-2. Edits update refs immediately, bump the live word count, mark `Unsaved changes`, and schedule a debounced `PATCH` after `900 ms` (or save immediately on `Save`, `Ctrl+S`/`Cmd+S`, title blur, or navigation).
-3. On the server, `assertSafeContentBounds()` checks depth/nodes/bytes iteratively, Zod validates the strict TipTap schema, `DocumentService.update()` verifies `owner`/`editor` access, and SQLite writes JSON safely via prepared statements.
-4. On failure (`ERR_CONNECTION_REFUSED`, `4xx`, `5xx`), edits remain in memory inside the editor with a retryable alert banner, `beforeunload` warning, and a `Stay and retry` / `Discard and leave` guard on navigation or account switch.
+2. Edits update refs immediately, bump the live word count, mark `Unsaved changes`, and schedule a debounced `PATCH` after `900 ms` with `expectedUpdatedAt` (or save immediately on `Save`, `Ctrl+S`/`Cmd+S`, title blur, or navigation).
+3. On the server, `requireJsonContentType` enforces `application/json` (`415`), `assertSafeContentBounds()` checks depth/nodes/bytes iteratively, Zod validates the strict TipTap schema, `DocumentService.update()` verifies `owner`/`editor` access and `expectedUpdatedAt` (`409` on conflict), and SQLite writes JSON safely via prepared statements with monotonic `updated_at`.
+4. On failure (`ERR_CONNECTION_REFUSED`, `409`, `4xx`, `5xx`), edits remain in memory inside the editor with a retryable alert banner (`Reload latest` on `409`), `beforeunload` warning, and a `Stay and retry` / `Discard and leave` guard on navigation or account switch.
 
 ### File Upload Flow
 1. User selects or drops a `.txt` or `.md` file in `UploadDialog` (client pre-checks extension, empty size, and 1 MB cap; optional custom title).

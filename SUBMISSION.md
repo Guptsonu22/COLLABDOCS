@@ -6,7 +6,7 @@
 - **Live Deployment URL**: `[ADD_VERIFIED_RENDER_URL_AFTER_DEPLOYING]` (configured via [`render.yaml`](./render.yaml); not yet deployed or verified live from this local session)
 - **GitHub URL**: https://github.com/Guptsonu22/COLLABDOCS
 - **Google Drive URL**: `[ADD_GOOGLE_DRIVE_FOLDER_URL]`
-- **Walkthrough Video URL**: `[ADD_LOOM_OR_YOUTUBE_VIDEO_URL]`
+- **Walkthrough Video URL**: `[ADD_LOOM_OR_YOUTUBE_VIDEO_URL]` (also tracked in [`walkthrough_url.txt`](./walkthrough_url.txt))
 
 ## Documentation & Reports
 
@@ -35,9 +35,9 @@ Starter documents seeded on a fresh SQLite database:
 ## Verified Status Summary
 
 - **Typecheck**: `npm run typecheck` passed (`0` errors, client + server).
-- **Automated Tests**: `npm test` passed (`5/5` files, `28/28` tests across `tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
-- **Production Build**: `npm run build` passed (`dist/` `788.58 kB` JS / `244.74 kB` gzipped + `dist-server/`).
-- **Local Production QA**: Verified compiled builds end to end across `390x844` mobile, `768x1024` tablet, and `1280x800` desktop viewports with `0` console errors, `0` CSP violations, and live outage-recovery testing (`ERR_CONNECTION_REFUSED` -> `Retry save` -> restart -> full reload persistence).
+- **Automated Tests**: `npm test` passed (`5/5` files, `32/32` tests across `tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
+- **Production Build**: `npm run build` passed (`index-*.js` `448.64 kB` / `141.55 kB` gzipped + lazy `DocumentEditor-*.js` `342.36 kB` / `104.19 kB` gzipped + `dist-server/`; zero chunk warnings).
+- **Local Production QA**: Verified compiled builds end to end across `390x844` mobile, `768x1024` tablet, `1024x768` laptop, and `1440x900` desktop viewports with `0` console errors, `0` CSP violations, lazy-chunk loading, optimistic-concurrency sequential saves, and live outage-recovery testing (`ERR_CONNECTION_REFUSED` -> `Retry save` -> restart -> full reload persistence).
 
 ## Exact Repository Files Included
 
@@ -62,6 +62,7 @@ Starter documents seeded on a fresh SQLite database:
 - `TEST_REPORT.md`
 - `DEPLOYMENT_REPORT.md`
 - `SUBMISSION.md`
+- `walkthrough_url.txt`
 
 ### Shared Types
 - `shared/types.ts`

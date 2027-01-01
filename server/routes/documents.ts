@@ -7,6 +7,7 @@ import { AppError } from '../middleware/errors.js';
 import {
   assertSafeContentBounds,
   createDocumentSchema,
+  documentContentSchema,
   importTitleSchema,
   resourceIdSchema,
   searchQuerySchema,
@@ -36,12 +37,15 @@ export function createDocumentsRouter(
   db: AppDatabase,
   maxUploadBytes: number,
   mutationLimiter?: RequestHandler,
+  patchLimiter?: RequestHandler,
 ): Router {
   const router = Router();
   const requireDemoUser = createDemoAuthMiddleware(db);
   const service = new DocumentService(db);
   const applyMutationLimit: RequestHandler =
     mutationLimiter ?? ((_req, _res, next) => next());
+  const applyPatchLimit: RequestHandler =
+    patchLimiter ?? ((_req, _res, next) => next());
 
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -92,9 +96,12 @@ export function createDocumentsRouter(
         typeof req.body?.title === 'string' ? req.body.title : undefined,
       );
       const parsedFile = parseImportedFile(req.file, maxUploadBytes, explicitTitle);
+      // Enforce the same node/depth/size bounds on imported JSON so created docs remain editable.
+      assertSafeContentBounds(parsedFile.contentJson);
+      const validatedContent = documentContentSchema.parse(parsedFile.contentJson) as JSONContent;
       const document = service.create(req.demoUser!.id, {
         title: parsedFile.title,
-        contentJson: parsedFile.contentJson,
+        contentJson: validatedContent,
       });
 
       res.status(201).json({
@@ -116,7 +123,7 @@ export function createDocumentsRouter(
     }
   });
 
-  router.patch('/:id', requireJsonContentType, (req, res, next) => {
+  router.patch('/:id', applyPatchLimit, requireJsonContentType, (req, res, next) => {
     try {
       const docId = resourceIdSchema.parse(req.params.id);
       if (req.body && typeof req.body === 'object' && 'contentJson' in req.body) {

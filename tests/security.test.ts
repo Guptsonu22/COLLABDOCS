@@ -404,4 +404,46 @@ describe('CollabDocs security controls', () => {
     expect(res.body.error.code).toBe('INVALID_JSON');
     expect(res.body.error.stack).toBeUndefined();
   });
+
+  it('rejects Markdown uploads whose parsed JSON exceeds node bounds (prevents un-savable docs)', async () => {
+    const amplifiedMarkdown = '- a\n'.repeat(2500); // 10 KB file -> >7,500 ProseMirror nodes
+    const res = await request(app)
+      .post('/api/documents/import')
+      .set('X-Demo-User-Id', SONU_ID)
+      .attach('file', Buffer.from(amplifiedMarkdown, 'utf-8'), {
+        filename: 'node-bomb.md',
+        contentType: 'text/markdown',
+      });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('rate limits PATCH /api/documents/:id independently of general read limit', async () => {
+    const patchLimitedApp = createApp({
+      db,
+      maxUploadBytes: MAX_UPLOAD_BYTES,
+      apiRateLimitMax: 100,
+      mutationRateLimitMax: 100,
+      patchRateLimitMax: 2,
+      rateLimitWindowMs: 60_000,
+    });
+
+    const p1 = await request(patchLimitedApp)
+      .patch('/api/documents/doc-weekly-sync')
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({ title: 'Edit 1' });
+    const p2 = await request(patchLimitedApp)
+      .patch('/api/documents/doc-weekly-sync')
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({ title: 'Edit 2' });
+    const p3 = await request(patchLimitedApp)
+      .patch('/api/documents/doc-weekly-sync')
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({ title: 'Edit 3' });
+
+    expect(p1.status).toBe(200);
+    expect(p2.status).toBe(200);
+    expect(p3.status).toBe(429);
+    expect(p3.body.error.code).toBe('RATE_LIMITED');
+  });
 });

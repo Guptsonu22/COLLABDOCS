@@ -20,6 +20,7 @@ export interface CreateAppOptions {
   allowedOrigins?: string[];
   apiRateLimitMax?: number;
   mutationRateLimitMax?: number;
+  patchRateLimitMax?: number;
   rateLimitWindowMs?: number;
 }
 
@@ -31,6 +32,7 @@ export function createApp({
   allowedOrigins = [],
   apiRateLimitMax = 180,
   mutationRateLimitMax = 30,
+  patchRateLimitMax = 90,
   rateLimitWindowMs = 60_000,
 }: CreateAppOptions) {
   const app = express();
@@ -61,9 +63,19 @@ export function createApp({
     message: 'Too many write or upload requests. Please slow down and try again shortly.',
   });
 
+  const patchLimiter = createRateLimiter({
+    windowMs: rateLimitWindowMs,
+    max: patchRateLimitMax,
+    keyPrefix: 'api-patch',
+    message: 'Too many document save requests. Please wait briefly and try again.',
+  });
+
   app.use('/api/health', createHealthRouter(db));
   app.use('/api/users', createUsersRouter(db));
-  app.use('/api/documents', createDocumentsRouter(db, maxUploadBytes, mutationLimiter));
+  app.use(
+    '/api/documents',
+    createDocumentsRouter(db, maxUploadBytes, mutationLimiter, patchLimiter),
+  );
 
   app.use('/api/*', (_req, _res, next) => {
     next(new AppError(404, 'ROUTE_NOT_FOUND', 'API endpoint not found.'));

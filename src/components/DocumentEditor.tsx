@@ -72,8 +72,9 @@ export function DocumentEditor({
 
   const debounceRef = React.useRef<number | null>(null);
   const isHydratingRef = React.useRef(false);
-  const inFlightRef = React.useRef(false);
+  const inFlightPromiseRef = React.useRef<Promise<boolean> | null>(null);
   const queuedSaveRef = React.useRef(false);
+  const stopAutoQueueRef = React.useRef(false);
 
   const latestTitleRef = React.useRef('');
   const latestContentRef = React.useRef<JSONContent | null>(null);
@@ -112,6 +113,25 @@ export function DocumentEditor({
       debounceRef.current = null;
     }
 
+    // Wait for any in-flight PATCH and flush newer queued edits before reporting success.
+    if (inFlightPromiseRef.current) {
+      queuedSaveRef.current = true;
+      const previousOk = await inFlightPromiseRef.current;
+      if (!previousOk || stopAutoQueueRef.current) {
+        return false;
+      }
+      const nextTitle = latestTitleRef.current.trim() || 'Untitled Document';
+      const nextContentStr = JSON.stringify(latestContentRef.current);
+      if (
+        lastPersistedRef.current &&
+        lastPersistedRef.current.title === nextTitle &&
+        lastPersistedRef.current.contentStr === nextContentStr
+      ) {
+        return true;
+      }
+      return persistChanges();
+    }
+
     const sanitizedTitle = latestTitleRef.current.trim() || 'Untitled Document';
     const content = latestContentRef.current;
     const contentStr = JSON.stringify(content);
@@ -126,78 +146,90 @@ export function DocumentEditor({
       return true;
     }
 
-    if (inFlightRef.current) {
-      queuedSaveRef.current = true;
-      return true;
-    }
-
     const targetDocId = activeDocIdRef.current;
     const targetUserId = activeUserIdRef.current;
 
-    inFlightRef.current = true;
+    queuedSaveRef.current = false;
+    stopAutoQueueRef.current = false;
     setSaveState('saving');
     setSaveError(null);
 
-    try {
-      const response = await updateDocument(targetUserId, targetDocId, {
-        title: sanitizedTitle,
-        contentJson: content,
-        expectedUpdatedAt: lastPersistedRef.current?.updatedAt,
-      });
+    const requestPromise = (async (): Promise<boolean> => {
+      try {
+        const response = await updateDocument(targetUserId, targetDocId, {
+          title: sanitizedTitle,
+          contentJson: content,
+          expectedUpdatedAt: lastPersistedRef.current?.updatedAt,
+        });
 
-      if (
-        activeDocIdRef.current === targetDocId &&
-        activeUserIdRef.current === targetUserId
-      ) {
-        lastPersistedRef.current = {
-          title: response.document.title,
-          contentStr: JSON.stringify(response.document.contentJson),
-          updatedAt: response.document.updatedAt,
-        };
-        setHasConflict(false);
-        setLastSavedAt(response.document.updatedAt);
-        setDoc((prev) =>
-          prev
-            ? {
-                ...prev,
-                title: response.document.title,
-                updatedAt: response.document.updatedAt,
-              }
-            : response.document,
-        );
-
-        const stillDirty =
-          (latestTitleRef.current.trim() || 'Untitled Document') !==
-            lastPersistedRef.current.title ||
-          JSON.stringify(latestContentRef.current) !==
-            lastPersistedRef.current.contentStr;
-
-        setSaveState(stillDirty ? 'dirty' : 'saved');
-      }
-      return true;
-    } catch (err) {
-      if (
-        activeDocIdRef.current === targetDocId &&
-        activeUserIdRef.current === targetUserId
-      ) {
-        if (err instanceof ApiClientError && err.status === 409) {
-          setHasConflict(true);
-          setSaveState('error');
-          setSaveError(err.message);
-        } else {
-          const message =
-            err instanceof ApiClientError
-              ? err.message
-              : 'Unable to save changes to the server. Check your connection and try again.';
+        if (
+          activeDocIdRef.current === targetDocId &&
+          activeUserIdRef.current === targetUserId
+        ) {
+          lastPersistedRef.current = {
+            title: response.document.title,
+            contentStr: JSON.stringify(response.document.contentJson),
+            updatedAt: response.document.updatedAt,
+          };
           setHasConflict(false);
-          setSaveState('error');
-          setSaveError(message);
+          setLastSavedAt(response.document.updatedAt);
+          setDoc((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  title: response.document.title,
+                  updatedAt: response.document.updatedAt,
+                }
+              : response.document,
+          );
+
+          const stillDirty =
+            (latestTitleRef.current.trim() || 'Untitled Document') !==
+              lastPersistedRef.current.title ||
+            JSON.stringify(latestContentRef.current) !==
+              lastPersistedRef.current.contentStr;
+
+          setSaveState(stillDirty ? 'dirty' : 'saved');
         }
+        return true;
+      } catch (err) {
+        if (
+          activeDocIdRef.current === targetDocId &&
+          activeUserIdRef.current === targetUserId
+        ) {
+          if (err instanceof ApiClientError && err.status === 409) {
+            stopAutoQueueRef.current = true;
+            setHasConflict(true);
+            setSaveState('error');
+            setSaveError(err.message);
+          } else {
+            const message =
+              err instanceof ApiClientError
+                ? err.message
+                : 'Unable to save changes to the server. Check your connection and try again.';
+            stopAutoQueueRef.current = true;
+            setHasConflict(false);
+            setSaveState('error');
+            setSaveError(message);
+          }
+        }
+        return false;
       }
-      return false;
+    })();
+
+    inFlightPromiseRef.current = requestPromise;
+    try {
+      return await requestPromise;
     } finally {
-      inFlightRef.current = false;
-      if (queuedSaveRef.current) {
+      if (inFlightPromiseRef.current === requestPromise) {
+        inFlightPromiseRef.current = null;
+      }
+      if (
+        queuedSaveRef.current &&
+        !stopAutoQueueRef.current &&
+        activeDocIdRef.current === targetDocId &&
+        activeUserIdRef.current === targetUserId
+      ) {
         queuedSaveRef.current = false;
         void persistChanges();
       }

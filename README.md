@@ -7,11 +7,11 @@ CollabDocs is a lightweight collaborative document workspace built for the Ajaia
 - **Document creation and management**: Create, rename, open, search, delete (with confirmation), and organize documents across **Owned documents** and **Shared with me** sections.
 - **Rich-text editing (TipTap v2)**: Normal paragraph text, Heading 1, Heading 2, bold, italic, underline, bullet lists, numbered lists, undo/redo, live word count, and client-side Markdown export (`.md`).
 - **Live toolbar & keyboard ergonomics**: Active formatting states update on every click and cursor move via TipTap selection/transaction tracking, right-hand block indicator, WAI-ARIA arrow-key toolbar navigation (`ArrowLeft`/`ArrowRight`/`Home`/`End`), `Enter` in title moves focus to the body, `Ctrl+S` / `Cmd+S` triggers immediate save, `/` focuses dashboard search, and `Escape` closes dialogs or clears search.
-- **Resilient saving & outage recovery**: Debounced auto-save (900 ms) plus manual save, visible status indicators (`Saved`, `Unsaved changes`, `Saving...`, `Save failed. Retry`), hydration guard preventing spurious saves on load, edit retention in memory on failure, `beforeunload` warning, and a `Stay and retry` / `Discard and leave` dialog on navigation or account switch.
+- **Resilient saving & outage recovery**: Debounced auto-save (900 ms) plus manual save, visible status indicators (`Saved`, `Unsaved changes`, `Saving...`, `Save failed. Retry`), hydration guard preventing spurious saves on load, optimistic concurrency (`expectedUpdatedAt` -> `409 VERSION_CONFLICT` + `Reload latest` banner), edit retention in memory on failure, `beforeunload` warning, and a `Stay and retry` / `Discard and leave` dialog on navigation or account switch.
 - **File upload and import**: Import local `.txt` and `.md` files (UTF-8, max 1 MB by default) directly into new editable TipTap documents with extension, MIME type, size, empty/whitespace, filename-traversal, null-byte, binary magic-header (`%PDF-`, ELF, ZIP/DOCX), control-character, and strict UTF-8 validation.
 - **Sharing and role-based access control**: Owner, editor, and viewer roles enforced server-side on every `/api/documents` endpoint and mirrored in the UI with role icons, read-only banner, disabled toolbar, and collaborator management (`Can view` / `Can edit` / remove access).
-- **Security hardening**: Defensive HTTP headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `CORP`, production `HSTS`, `Cache-Control: no-store` on `/api/*`), strict allowlist CORS (`ALLOWED_ORIGINS`), bounded in-memory rate limiting (`180/min` general `/api`, `30/min` mutations/uploads), iterative TipTap JSON depth/node/size bounds before Zod parsing, `.strict()` schemas, and safe error responses without stack traces.
-- **Responsive & accessible UI**: Verified across `390x844` mobile, `768x1024` tablet, and `1280x800` desktop viewports with a skip-to-main-content link, Radix UI accessible primitives, visible focus indicators, and dismissible notifications.
+- **Security hardening**: Defensive HTTP headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `CORP`, production `HSTS`, `Cache-Control: no-store` on `/api/*`), strict allowlist CORS (`ALLOWED_ORIGINS`), `415 UNSUPPORTED_MEDIA_TYPE` on non-JSON mutation payloads, bounded in-memory rate limiting (`180/min` general `/api`, `30/min` mutations/uploads), iterative TipTap JSON depth/node/size bounds before Zod parsing, `.strict()` schemas, and safe error responses without stack traces.
+- **Responsive & accessible UI**: Verified across `390x844` mobile, `768x1024` tablet, `1024x768` laptop, and `1440x900` desktop viewports with lazy-loaded editor code splitting, a skip-to-main-content link, Radix UI accessible primitives, visible focus indicators, and dismissible notifications.
 
 ## Technology Stack
 
@@ -87,8 +87,8 @@ npm run test:watch
 
 Verified locally:
 - `npm run typecheck`: `0` errors on both `tsconfig.json` and `tsconfig.server.json`.
-- `npm test`: `5/5` test files passed, `28/28` tests passed (`tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
-- `npm run build`: succeeded cleanly (`dist/assets/index-*.js` is `788.58 kB` minified / `244.74 kB` gzipped; Vite logs a chunk-size warning above 500 kB).
+- `npm test`: `5/5` test files passed, `32/32` tests passed (`tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
+- `npm run build`: succeeded cleanly with zero Vite chunk warnings (`index-*.js` is `448.64 kB` / `141.55 kB` gzipped; lazy `DocumentEditor-*.js` is `342.36 kB` / `104.19 kB` gzipped).
 
 ## Supported File Upload Formats
 
@@ -117,7 +117,7 @@ Key limitations:
 - No real-time multi-cursor collaboration (concurrent saves use last-write-wins).
 - Single-node SQLite and in-memory rate limiting (not horizontally multi-replica safe).
 - Fixed demo accounts; sharing error messages list seeded demo emails for reviewer convenience.
-- `npm audit --omit=dev` reports `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`); breaking major upgrade to Zod v4 is deferred and mitigated via pre-Zod size/depth/node bounds.
+- `npm audit` reports `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`, production high, mitigated via pre-Zod bounds checks) plus dev-only advisories under `vitest@3.2.7` (`@vitest/mocker`, `tinypool`). Breaking major upgrades to Zod v4 and Vitest v5 are deferred.
 
 ## Documentation
 

@@ -2,21 +2,21 @@
 
 - **Date**: 2027-01-01
 - **Environment**: Local Windows (`Node v24.21.0`, `npm 11.19.0`), Vitest `3.2.7`, Supertest `7.0.0`, Vite `6.4.6`, compiled production server (`dist-server/server/index.js`) with isolated temporary SQLite databases.
-- **Result Summary**: **28/28 automated tests passed** across 5 test files; `npm run typecheck` and `npm run build` passed cleanly; live browser regression QA passed across documents, error screens, real save-failure outage recovery, keyboard dialogs, `/` search shortcut, and mobile `390x844` layout.
+- **Result Summary**: **32/32 automated tests passed** across 5 test files; `npm run typecheck` and `npm run build` passed cleanly with zero Vite chunk warnings; live browser regression QA passed across documents, error screens, real save-failure outage recovery, optimistic concurrency saves, keyboard dialogs, `/` search shortcut, and all 4 viewports (`390`, `768`, `1024`, `1440`).
 
 ## Automated Verification Executed
 
 | Command | Result | Details |
 | --- | --- | --- |
 | `npm run typecheck` | **PASS** | `tsconfig.json` and `tsconfig.server.json` (0 errors). |
-| `npm test` | **PASS** | `5/5` files, `28/28` tests passed in `2.34s`. |
-| `npm run build` | **PASS** | `dist/` (`788.58 kB` JS / `244.74 kB` gzipped) and `dist-server/` built cleanly. Vite chunk size warning remains. |
+| `npm test` | **PASS** | `5/5` files, `32/32` tests passed in `1.96s`. |
+| `npm run build` | **PASS** | `index-*.js` (`448.64 kB` / `141.55 kB` gzipped) + lazy `DocumentEditor-*.js` (`342.36 kB` / `104.19 kB` gzipped) + `dist-server/`. Zero chunk warnings. |
 
 ### Test Suite Breakdown
 
 - `tests/fileImport.test.ts`: **2 passed** (Markdown headings/emphasis/lists conversion; literal plain-text `.txt` handling)
-- `tests/frontendUtils.test.ts` *(added in this pass)*: **3 passed** (initials, relative/clock times, word count with lists/`hardBreak`, TipTap-to-Markdown export, structured `ApiClientError` + non-JSON `502` handling)
-- `tests/regression.test.ts` *(added in this pass)*: **6 passed** (empty/whitespace/>120-char titles, empty `PATCH {}`, rename preserving `contentJson`, `404` across all doc/share routes, snake_case `owner_id` spoofing, case-insensitive email auth & sharing, private-doc list isolation, editor revoke/share denial, cascade share delete + deleted starter doc non-resurrection after restart, sharing permission + rich-text survival across DB reopen, missing file, invalid UTF-8, `.docx`, double extension `.md.exe`, UTF-8 BOM + CRLF, invalid title override, malformed inline Markdown)
+- `tests/frontendUtils.test.ts`: **3 passed** (initials, relative/clock times, word count with lists/`hardBreak`, TipTap-to-Markdown export, structured `ApiClientError` + non-JSON `502` handling)
+- `tests/regression.test.ts`: **10 passed** (empty/whitespace/>120-char titles, empty `PATCH {}`, rename preserving `contentJson`, `404` across all doc/share routes, snake_case `owner_id` spoofing, case-insensitive email auth & sharing, private-doc list isolation, editor revoke/share denial, cascade share delete + deleted starter doc non-resurrection after restart, sharing permission + rich-text survival across DB reopen, missing file, invalid UTF-8, `.docx`, double extension `.md.exe`, UTF-8 BOM + CRLF, invalid title override, malformed inline Markdown, `409 VERSION_CONFLICT` + monotonic timestamps, `415 UNSUPPORTED_MEDIA_TYPE`, Unicode/emoji + duplicate titles + 180-char filename truncation + share downgrade/double-revoke, `/api/health` `503` when DB closed)
 - `tests/api.test.ts`: **7 passed** (health SQLite probe, seeded demo users, `401` missing header, rich-text create/persist/reopen, plain-text search excluding JSON keys, `ownerId` spoofing, viewer/editor/owner/non-collaborator lifecycle, share validation, `.md`/`.txt`/`.exe`/empty/null-byte/oversized uploads)
 - `tests/security.test.ts`: **10 passed** (security headers, CSP, strict CORS allowlist, `429` rate limit, conflicting/oversized auth headers, private-doc IDOR across 6 endpoints, SQLi params/search bounds, deep nesting/disallowed nodes/`attrs`/mass assignment/control chars, TipTap `orderedList` `attrs.type` regression, `413` oversized JSON, traversal filename validation, disguised PDF/ZIP/ELF, bad MIME, inert `<script>` prose, no stack traces)
 
@@ -67,7 +67,7 @@
 | Save failure recovery (live `ERR_CONNECTION_REFUSED` outage) | Stopped backend -> edited `Q1 Product Roadmap` -> saw `Save failed. Retry` & edit-retention banner -> clicked `Documents` -> `Unsaved changes could not be saved` dialog blocked exit -> clicked `Stay and retry` -> restarted server on same SQLite DB -> clicked `Retry save` (`PATCH 200`, `Saved`) -> full reload persisted `"QA-OUTAGE-RECOVERY"` | **PASS** |
 | Dialog close & keyboard behavior (`Escape`, validation errors) | Live browser QA (`UploadDialog`, `ShareDialog` empty/invalid/self-share + `Escape`) | **PASS** |
 | `/` search shortcut focuses empty input | Caught literal `"/"` bug, fixed by focusing on `keyup`, rebuilt and re-verified live (`focused: true`, `inputValue: ""`) | **PASS** |
-| Mobile responsive layout (`390x844`) | Live browser QA (`375.2px` content width within `390px`, zero horizontal overflow) | **PASS** |
+| Responsive layouts (`390x844`, `768x1024`, `1024x768`, `1440x900`) | Live browser QA (`http://localhost:3094`): `0` overflowing elements across all 4 viewports; mobile action row single line (`333.85px <= 390px`), header switcher right edge `359.2px <= 390px` | **PASS** |
 
 ## Bugs Discovered & Fixed Across QA / Audit Passes
 
