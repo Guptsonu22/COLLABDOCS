@@ -53,7 +53,7 @@ export function errorHandler(
       res.status(413).json({
         error: {
           code: 'FILE_TOO_LARGE',
-          message: 'Uploaded file exceeds the maximum allowed size limit (1 MB).',
+          message: 'Uploaded file exceeds the maximum allowed size limit.',
         },
       });
       return;

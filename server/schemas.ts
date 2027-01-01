@@ -90,6 +90,7 @@ const nodeAttrsSchema = z
   .object({
     level: z.number().int().min(1).max(6).optional(),
     start: z.number().int().min(1).max(10_000).optional(),
+    type: z.enum(['1', 'a', 'A', 'i', 'I']).nullable().optional(),
     tight: z.boolean().optional(),
     language: z.string().max(40).nullable().optional(),
   })

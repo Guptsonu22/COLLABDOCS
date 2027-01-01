@@ -1,27 +1,38 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import type { JSONContent } from '../../shared/types.js';
 import type { AppDatabase } from '../db.js';
 import { createDemoAuthMiddleware } from '../middleware/auth.js';
 import {
+  assertSafeContentBounds,
   createDocumentSchema,
   importTitleSchema,
+  resourceIdSchema,
+  searchQuerySchema,
   shareDocumentSchema,
   updateDocumentSchema,
 } from '../schemas.js';
 import { DocumentService } from '../services/documents.js';
 import { parseImportedFile } from '../services/fileImport.js';
 
-export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): Router {
+export function createDocumentsRouter(
+  db: AppDatabase,
+  maxUploadBytes: number,
+  mutationLimiter?: RequestHandler,
+): Router {
   const router = Router();
   const requireDemoUser = createDemoAuthMiddleware(db);
   const service = new DocumentService(db);
+  const applyMutationLimit: RequestHandler =
+    mutationLimiter ?? ((_req, _res, next) => next());
 
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
       fileSize: maxUploadBytes,
       files: 1,
+      fields: 5,
+      fieldSize: 1024,
     },
   });
 
@@ -29,7 +40,9 @@ export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): 
 
   router.get('/', (req, res, next) => {
     try {
-      const q = typeof req.query.q === 'string' ? req.query.q : undefined;
+      const q = searchQuerySchema.parse(
+        typeof req.query.q === 'string' ? req.query.q : undefined,
+      );
       const result = service.listForUser(req.demoUser!.id, q);
       res.status(200).json(result);
     } catch (err) {
@@ -37,8 +50,11 @@ export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): 
     }
   });
 
-  router.post('/', (req, res, next) => {
+  router.post('/', applyMutationLimit, (req, res, next) => {
     try {
+      if (req.body && typeof req.body === 'object' && 'contentJson' in req.body) {
+        assertSafeContentBounds((req.body as { contentJson?: unknown }).contentJson);
+      }
       const parsed = createDocumentSchema.parse(req.body ?? {});
       const document = service.create(req.demoUser!.id, {
         title: parsed.title,
@@ -53,7 +69,7 @@ export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): 
   });
 
   // Registered before /:id so Express never treats "import" as a document ID.
-  router.post('/import', upload.single('file'), (req, res, next) => {
+  router.post('/import', applyMutationLimit, upload.single('file'), (req, res, next) => {
     try {
       const explicitTitle = importTitleSchema.parse(
         typeof req.body?.title === 'string' ? req.body.title : undefined,
@@ -75,7 +91,8 @@ export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): 
 
   router.get('/:id', (req, res, next) => {
     try {
-      const document = service.getById(req.demoUser!.id, req.params.id);
+      const docId = resourceIdSchema.parse(req.params.id);
+      const document = service.getById(req.demoUser!.id, docId);
       res.status(200).json({ document });
     } catch (err) {
       next(err);
@@ -84,8 +101,12 @@ export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): 
 
   router.patch('/:id', (req, res, next) => {
     try {
+      const docId = resourceIdSchema.parse(req.params.id);
+      if (req.body && typeof req.body === 'object' && 'contentJson' in req.body) {
+        assertSafeContentBounds((req.body as { contentJson?: unknown }).contentJson);
+      }
       const parsed = updateDocumentSchema.parse(req.body ?? {});
-      const document = service.update(req.demoUser!.id, req.params.id, {
+      const document = service.update(req.demoUser!.id, docId, {
         title: parsed.title,
         contentJson: parsed.contentJson as JSONContent | undefined,
         ownerId: parsed.ownerId,
@@ -97,10 +118,11 @@ export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): 
     }
   });
 
-  router.delete('/:id', (req, res, next) => {
+  router.delete('/:id', applyMutationLimit, (req, res, next) => {
     try {
-      service.remove(req.demoUser!.id, req.params.id);
-      res.status(200).json({ deleted: true, id: req.params.id });
+      const docId = resourceIdSchema.parse(req.params.id);
+      service.remove(req.demoUser!.id, docId);
+      res.status(200).json({ deleted: true, id: docId });
     } catch (err) {
       next(err);
     }
@@ -108,17 +130,19 @@ export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): 
 
   router.get('/:id/shares', (req, res, next) => {
     try {
-      const result = service.getShares(req.demoUser!.id, req.params.id);
+      const docId = resourceIdSchema.parse(req.params.id);
+      const result = service.getShares(req.demoUser!.id, docId);
       res.status(200).json(result);
     } catch (err) {
       next(err);
     }
   });
 
-  router.post('/:id/share', (req, res, next) => {
+  router.post('/:id/share', applyMutationLimit, (req, res, next) => {
     try {
+      const docId = resourceIdSchema.parse(req.params.id);
       const parsed = shareDocumentSchema.parse(req.body ?? {});
-      const result = service.share(req.demoUser!.id, req.params.id, parsed);
+      const result = service.share(req.demoUser!.id, docId, parsed);
       res.status(result.updated ? 200 : 201).json({
         share: result.share,
         shares: result.shares,
@@ -129,9 +153,11 @@ export function createDocumentsRouter(db: AppDatabase, maxUploadBytes: number): 
     }
   });
 
-  router.delete('/:id/shares/:userId', (req, res, next) => {
+  router.delete('/:id/shares/:userId', applyMutationLimit, (req, res, next) => {
     try {
-      const result = service.revokeShare(req.demoUser!.id, req.params.id, req.params.userId);
+      const docId = resourceIdSchema.parse(req.params.id);
+      const targetUserId = resourceIdSchema.parse(req.params.userId);
+      const result = service.revokeShare(req.demoUser!.id, docId, targetUserId);
       res.status(200).json({
         removed: true,
         shares: result.shares,

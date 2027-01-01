@@ -9,6 +9,8 @@ const app = createApp({
   db,
   maxUploadBytes: config.maxUploadBytes,
   clientDistPath: config.clientDistPath,
+  isProduction: config.nodeEnv === 'production',
+  allowedOrigins: config.allowedOrigins,
 });
 
 const server = app.listen(config.port, '0.0.0.0', () => {
