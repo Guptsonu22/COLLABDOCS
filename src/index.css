@@ -1,0 +1,204 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", ui-serif, Georgia, Cambria, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: #f6f5f1;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0efe9;
+  --color-border: #e5e2da;
+  --color-border-strong: #cfc9bc;
+  --color-ink: #1a1d21;
+  --color-ink-muted: #555961;
+  --color-ink-subtle: #666b73;
+
+  --color-accent: #1e4d45;
+  --color-accent-hover: #153933;
+  --color-accent-soft: #eaf2f0;
+  --color-accent-border: #bdd2cc;
+
+  --color-editor-bg: #edf4fc;
+  --color-editor-fg: #1d4b7a;
+  --color-editor-border: #c5daf0;
+
+  --color-success-bg: #ebf6f0;
+  --color-success-fg: #1a6343;
+  --color-success-border: #b8dcc9;
+
+  --color-warn-bg: #fdf4e4;
+  --color-warn-fg: #824d09;
+  --color-warn-border: #ebd09e;
+
+  --color-danger-bg: #fdf0f0;
+  --color-danger-fg: #9a2626;
+  --color-danger-border: #ebc2c2;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  input[type='search']::-webkit-search-cancel-button,
+  input[type='search']::-webkit-search-decoration,
+  input[type='search']::-webkit-search-results-button,
+  input[type='search']::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+.shadow-paper {
+  box-shadow:
+    0 1px 2px rgba(26, 29, 33, 0.04),
+    0 10px 28px rgba(26, 29, 33, 0.045);
+}
+
+.shadow-card {
+  box-shadow: 0 1px 2px rgba(26, 29, 33, 0.035);
+}
+
+.shadow-dialog {
+  box-shadow:
+    0 2px 6px rgba(26, 29, 33, 0.06),
+    0 20px 50px rgba(26, 29, 33, 0.14);
+}
+
+/* TipTap editor typography & structure */
+.collabdocs-editor .tiptap {
+  outline: none;
+  min-height: 420px;
+  font-size: 1rem;
+  line-height: 1.72;
+  color: var(--color-ink);
+  word-wrap: break-word;
+}
+
+.collabdocs-editor .tiptap > * + * {
+  margin-top: 0.78rem;
+}
+
+.collabdocs-editor .tiptap h1 {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  color: var(--color-ink);
+  margin-top: 1.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.collabdocs-editor .tiptap h1:first-child {
+  margin-top: 0;
+}
+
+.collabdocs-editor .tiptap h2 {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  color: var(--color-ink);
+  margin-top: 1.35rem;
+  margin-bottom: 0.35rem;
+}
+
+.collabdocs-editor .tiptap h2:first-child {
+  margin-top: 0;
+}
+
+.collabdocs-editor .tiptap p {
+  margin-top: 0;
+  margin-bottom: 0.65rem;
+}
+
+.collabdocs-editor .tiptap ul {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin: 0.5rem 0 0.85rem;
+}
+
+.collabdocs-editor .tiptap ol {
+  list-style-type: decimal;
+  padding-left: 1.5rem;
+  margin: 0.5rem 0 0.85rem;
+}
+
+.collabdocs-editor .tiptap li {
+  margin-bottom: 0.3rem;
+}
+
+.collabdocs-editor .tiptap li p {
+  margin: 0;
+}
+
+.collabdocs-editor .tiptap strong {
+  font-weight: 700;
+  color: #101214;
+}
+
+.collabdocs-editor .tiptap em {
+  font-style: italic;
+}
+
+.collabdocs-editor .tiptap u {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1.5px;
+}
+
+.collabdocs-editor .tiptap p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: #777c84;
+  pointer-events: none;
+  height: 0;
+}
+
+.collabdocs-editor.is-readonly .tiptap {
+  cursor: default;
+}
+
+@media (max-width: 640px) {
+  .collabdocs-editor .tiptap {
+    min-height: 300px;
+    font-size: 0.96rem;
+  }
+
+  .collabdocs-editor .tiptap h1 {
+    font-size: 1.6rem;
+  }
+
+  .collabdocs-editor .tiptap h2 {
+    font-size: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: collabdocs
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_PATH
+        value: /var/data/collabdocs.sqlite
+      - key: MAX_UPLOAD_BYTES
+        value: "1048576"
+    disk:
+      name: collabdocs-sqlite-data
+      mountPath: /var/data
+      sizeGB: 1
