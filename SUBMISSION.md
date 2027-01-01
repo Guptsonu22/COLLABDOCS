@@ -6,7 +6,7 @@
 - **Live Deployment URL**: https://collabdocs-cdcj.onrender.com (Render Free web service, Node `26.15.1`, verified live `2027-01-01`; ephemeral SQLite resets on sleep/redeploy, persistent `/var/data` disk configured in [`render.yaml`](./render.yaml))
 - **GitHub URL**: https://github.com/Guptsonu22/COLLABDOCS
 - **Google Drive URL**: `[ADD_GOOGLE_DRIVE_FOLDER_URL]`
-- **Walkthrough Video URL**: `[ADD_LOOM_OR_YOUTUBE_VIDEO_URL]` (also tracked in [`walkthrough_url.txt`](./walkthrough_url.txt))
+- **Walkthrough Video URL**: https://drive.google.com/file/d/1BmTCdMmkKwtHM9-lYA_zI7Mw8OkNTLKa/view?usp=sharing (also saved in [`walkthrough_url.txt`](./walkthrough_url.txt))
 
 ## Documentation & Reports
 
@@ -115,9 +115,8 @@ Starter documents seeded on a fresh SQLite database:
 
 ## Incomplete Items & Remaining Manual Steps
 
-1. **Record a 3 to 5 minute walkthrough video** (Loom or unlisted YouTube), save the link in [`walkthrough_url.txt`](./walkthrough_url.txt), and update the video URL placeholder above.
-2. **Upload the submission package** (excluding `node_modules/` and `data/`) to Google Drive and update the Google Drive URL placeholder above.
-3. **Optional durable storage upgrade**: Current live deployment uses Render's Free tier (no card required for reviewers; SQLite resets on sleep/restart). Upgrade to Starter plan + `/var/data` disk via [`render.yaml`](./render.yaml) if persistent live production storage is needed beyond assessment review.
+1. **Upload the submission package** (excluding `node_modules/` and `data/`) to Google Drive and update the Google Drive URL placeholder above.
+2. **Optional durable storage upgrade**: Current live deployment uses Render's Free tier (no card required for reviewers; SQLite resets on sleep/restart). Upgrade to Starter plan + `/var/data` disk via [`render.yaml`](./render.yaml) if persistent live production storage is needed beyond assessment review.
 
 ## What I Would Build Next (With Another 2 to 4 Hours)
 
