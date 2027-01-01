@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import type {
   DocumentDetail,
   DocumentSummary,
@@ -48,6 +48,7 @@ export default function App() {
   const [shared, setShared] = React.useState<DocumentSummary[]>([]);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [docsLoading, setDocsLoading] = React.useState(false);
+  const [docsSearching, setDocsSearching] = React.useState(false);
   const [docsError, setDocsError] = React.useState<string | null>(null);
   const [creating, setCreating] = React.useState(false);
 
@@ -66,13 +67,20 @@ export default function App() {
   } | null>(null);
 
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
+  const hasLoadedDashboardOnceRef = React.useRef(false);
+  const editorLeaveGuardRef = React.useRef<(() => Promise<boolean>) | null>(null);
+
+  const registerLeaveGuard = React.useCallback((guard: (() => Promise<boolean>) | null) => {
+    editorLeaveGuardRef.current = guard;
+  }, []);
 
   const showToast = React.useCallback((kind: 'success' | 'error', text: string) => {
     const id = Date.now();
     setToast({ id, kind, text });
+    const timeoutMs = kind === 'error' ? 7000 : 3800;
     window.setTimeout(() => {
       setToast((current) => (current?.id === id ? null : current));
-    }, 3600);
+    }, timeoutMs);
   }, []);
 
   const navigateTo = React.useCallback((docId: string | null) => {
@@ -82,6 +90,14 @@ export default function App() {
     }
     setActiveDocId(docId);
   }, []);
+
+  async function handleGoHome() {
+    if (activeDocId !== null && editorLeaveGuardRef.current) {
+      const canLeave = await editorLeaveGuardRef.current();
+      if (!canLeave) return;
+    }
+    navigateTo(null);
+  }
 
   React.useEffect(() => {
     const onPopState = () => {
@@ -120,36 +136,49 @@ export default function App() {
   const activeUser = users.find((u) => u.id === activeUserId) ?? null;
 
   const loadDocuments = React.useCallback(
-    async (userId: string, query: string) => {
-      setDocsLoading(true);
+    async (userId: string, query: string, isSearchUpdate = false) => {
+      if (isSearchUpdate && hasLoadedDashboardOnceRef.current) {
+        setDocsSearching(true);
+      } else {
+        setDocsLoading(true);
+      }
       setDocsError(null);
       try {
         const result = await fetchDocuments(userId, query);
         setOwned(result.owned);
         setShared(result.shared);
+        hasLoadedDashboardOnceRef.current = true;
       } catch (err) {
         setDocsError(
           err instanceof ApiClientError
             ? err.message
-            : 'Unable to load documents right now.',
+            : 'Unable to load documents right now. Check your connection and try again.',
         );
       } finally {
         setDocsLoading(false);
+        setDocsSearching(false);
       }
     },
     [],
   );
 
-  // Refresh dashboard document list whenever active user, view, or search query changes.
   React.useEffect(() => {
     if (!activeUserId || activeDocId !== null) return;
+    const isSearch = searchQuery.trim().length > 0;
     const timer = window.setTimeout(() => {
-      void loadDocuments(activeUserId, searchQuery);
-    }, searchQuery ? 180 : 0);
+      void loadDocuments(activeUserId, searchQuery, isSearch);
+    }, isSearch ? 180 : 0);
     return () => window.clearTimeout(timer);
   }, [activeUserId, activeDocId, searchQuery, loadDocuments]);
 
-  function handleSelectUser(nextUserId: string) {
+  // Reset dashboard full-load skeleton marker when switching demo accounts.
+  async function handleSelectUser(nextUserId: string) {
+    if (nextUserId === activeUserId) return;
+    if (activeDocId !== null && editorLeaveGuardRef.current) {
+      const canLeave = await editorLeaveGuardRef.current();
+      if (!canLeave) return;
+    }
+    hasLoadedDashboardOnceRef.current = false;
     setActiveUserId(nextUserId);
     window.localStorage.setItem(ACTIVE_USER_STORAGE_KEY, nextUserId);
     const chosen = users.find((u) => u.id === nextUserId);
@@ -169,7 +198,7 @@ export default function App() {
     } catch (err) {
       showToast(
         'error',
-        err instanceof ApiClientError ? err.message : 'Failed to create document.',
+        err instanceof ApiClientError ? err.message : 'Failed to create document. Please try again.',
       );
     } finally {
       setCreating(false);
@@ -189,7 +218,7 @@ export default function App() {
     } catch (err) {
       showToast(
         'error',
-        err instanceof ApiClientError ? err.message : 'Could not load sharing details.',
+        err instanceof ApiClientError ? err.message : 'Could not load sharing details. Please try again.',
       );
     }
   }
@@ -211,7 +240,7 @@ export default function App() {
     } catch (err) {
       showToast(
         'error',
-        err instanceof ApiClientError ? err.message : 'Failed to delete document.',
+        err instanceof ApiClientError ? err.message : 'Failed to delete document. Please try again.',
       );
     } finally {
       setDeleting(false);
@@ -221,7 +250,7 @@ export default function App() {
   if (initializing) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-canvas px-4">
-        <div className="flex items-center gap-2.5 text-sm text-ink-muted">
+        <div className="flex items-center gap-2.5 text-sm text-ink-muted" role="status">
           <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
           Loading CollabDocs workspace...
         </div>
@@ -254,11 +283,18 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-accent focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-dialog"
+      >
+        Skip to main content
+      </a>
+
       <AppHeader
         users={users}
         activeUser={activeUser}
-        onSelectUser={handleSelectUser}
-        onGoHome={() => navigateTo(null)}
+        onSelectUser={(id) => void handleSelectUser(id)}
+        onGoHome={() => void handleGoHome()}
       />
 
       {activeDocId ? (
@@ -270,6 +306,7 @@ export default function App() {
           onRequestDelete={(doc) =>
             setDeleteTarget({ id: doc.id, title: doc.title, fromEditor: true })
           }
+          onRegisterLeaveGuard={registerLeaveGuard}
         />
       ) : (
         <Dashboard
@@ -279,6 +316,7 @@ export default function App() {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           loading={docsLoading}
+          searching={docsSearching}
           error={docsError}
           creating={creating}
           onRetry={() => void loadDocuments(activeUser.id, searchQuery)}
@@ -343,16 +381,24 @@ export default function App() {
           role={toast.kind === 'error' ? 'alert' : 'status'}
           className={
             toast.kind === 'error'
-              ? 'fixed bottom-5 right-5 z-50 flex max-w-sm items-center gap-2 rounded-lg border border-danger-border bg-danger-bg px-4 py-3 text-sm font-medium text-danger-fg shadow-dialog'
+              ? 'fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-2 rounded-lg border border-danger-border bg-danger-bg px-4 py-3 text-sm font-medium text-danger-fg shadow-dialog'
               : 'fixed bottom-5 right-5 z-50 flex max-w-sm items-center gap-2 rounded-lg border border-success-border bg-success-bg px-4 py-3 text-sm font-medium text-success-fg shadow-dialog'
           }
         >
           {toast.kind === 'error' ? (
-            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           ) : (
             <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
-          <span>{toast.text}</span>
+          <span className="flex-1">{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            className="ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded opacity-75 transition-opacity hover:opacity-100 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       )}
     </div>

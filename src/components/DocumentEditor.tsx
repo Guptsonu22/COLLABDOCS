@@ -8,16 +8,21 @@ import {
   ArrowLeft,
   Check,
   Download,
+  Eye,
   Loader2,
   Lock,
+  Pencil,
+  RefreshCw,
   Save,
   Share2,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import type { DocumentDetail, JSONContent, ShareEntry, User } from '@shared/types';
 import { ApiClientError, fetchDocument, updateDocument } from '@/lib/api';
 import { downloadMarkdownFile } from '@/lib/markdownExport';
 import { cn, countContentWords, formatClockTime } from '@/lib/utils';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EditorToolbar } from '@/components/EditorToolbar';
 import { ShareDialog } from '@/components/ShareDialog';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +31,7 @@ import { Button } from '@/components/ui/button';
 type SaveState = 'saved' | 'dirty' | 'saving' | 'error';
 
 const SAVE_DEBOUNCE_MS = 900;
+const TITLE_MAX_LENGTH = 120;
 
 interface DocumentEditorProps {
   documentId: string;
@@ -33,6 +39,7 @@ interface DocumentEditorProps {
   allUsers: User[];
   onBack: () => void;
   onRequestDelete: (doc: DocumentDetail) => void;
+  onRegisterLeaveGuard?: (guard: (() => Promise<boolean>) | null) => void;
 }
 
 export function DocumentEditor({
@@ -41,11 +48,13 @@ export function DocumentEditor({
   allUsers,
   onBack,
   onRequestDelete,
+  onRegisterLeaveGuard,
 }: DocumentEditorProps) {
   const [doc, setDoc] = React.useState<DocumentDetail | null>(null);
   const [title, setTitle] = React.useState('');
   const [wordCount, setWordCount] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
+  const [reloadNonce, setReloadNonce] = React.useState(0);
   const [loadError, setLoadError] = React.useState<{
     status: number;
     message: string;
@@ -54,14 +63,18 @@ export function DocumentEditor({
   const [saveState, setSaveState] = React.useState<SaveState>('saved');
   const [saveError, setSaveError] = React.useState<string | null>(null);
   const [lastSavedAt, setLastSavedAt] = React.useState<string | null>(null);
+  const [readOnlyNotice, setReadOnlyNotice] = React.useState<string | null>(null);
   const [shareOpen, setShareOpen] = React.useState(false);
+  const [selectionTick, setSelectionTick] = React.useState(0);
+
+  const [discardDialogOpen, setDiscardDialogOpen] = React.useState(false);
+  const discardResolveRef = React.useRef<((leave: boolean) => void) | null>(null);
 
   const debounceRef = React.useRef<number | null>(null);
   const isHydratingRef = React.useRef(false);
   const inFlightRef = React.useRef(false);
   const queuedSaveRef = React.useRef(false);
 
-  // Refs holding latest editable values so debounced flushes never read stale closures.
   const latestTitleRef = React.useRef('');
   const latestContentRef = React.useRef<JSONContent | null>(null);
   const lastPersistedRef = React.useRef<{ title: string; contentStr: string } | null>(
@@ -70,13 +83,22 @@ export function DocumentEditor({
   const activeDocIdRef = React.useRef(documentId);
   const activeUserIdRef = React.useRef(activeUser.id);
   const canEditRef = React.useRef(false);
+  const saveStateRef = React.useRef<SaveState>('saved');
 
   activeDocIdRef.current = documentId;
   activeUserIdRef.current = activeUser.id;
+  saveStateRef.current = saveState;
 
   const canEdit = doc !== null && (doc.permission === 'owner' || doc.permission === 'editor');
   const isOwner = doc !== null && doc.permission === 'owner';
   canEditRef.current = canEdit;
+
+  const showReadOnlyHint = React.useCallback((message: string) => {
+    setReadOnlyNotice(message);
+    window.setTimeout(() => {
+      setReadOnlyNotice((current) => (current === message ? null : current));
+    }, 3200);
+  }, []);
 
   const persistChanges = React.useCallback(async (force = false): Promise<boolean> => {
     if (!canEditRef.current || !latestContentRef.current) {
@@ -120,7 +142,6 @@ export function DocumentEditor({
         contentJson: content,
       });
 
-      // Only apply response metadata if user is still viewing the same doc/account.
       if (
         activeDocIdRef.current === targetDocId &&
         activeUserIdRef.current === targetUserId
@@ -157,7 +178,7 @@ export function DocumentEditor({
         const message =
           err instanceof ApiClientError
             ? err.message
-            : 'Unable to save changes to the server. Your draft is still intact here.';
+            : 'Unable to save changes to the server. Check your connection and try again.';
         setSaveState('error');
         setSaveError(message);
       }
@@ -184,6 +205,30 @@ export function DocumentEditor({
     }, SAVE_DEBOUNCE_MS);
   }, [persistChanges]);
 
+  // Flush pending edits when leaving; prompt if save failed so edits are never silently dropped.
+  const confirmCanLeave = React.useCallback(async (): Promise<boolean> => {
+    if (!canEditRef.current) return true;
+
+    const currentState = saveStateRef.current;
+    if (currentState === 'saved') return true;
+
+    if (currentState === 'dirty' || currentState === 'saving') {
+      const saved = await persistChanges();
+      if (saved) return true;
+    }
+
+    return new Promise<boolean>((resolve) => {
+      discardResolveRef.current = resolve;
+      setDiscardDialogOpen(true);
+    });
+  }, [persistChanges]);
+
+  React.useEffect(() => {
+    if (!onRegisterLeaveGuard) return;
+    onRegisterLeaveGuard(confirmCanLeave);
+    return () => onRegisterLeaveGuard(null);
+  }, [onRegisterLeaveGuard, confirmCanLeave]);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -203,16 +248,20 @@ export function DocumentEditor({
       setWordCount(countContentWords(json));
       scheduleDebouncedSave();
     },
+    onSelectionUpdate: () => {
+      setSelectionTick((n) => n + 1);
+    },
+    onTransaction: () => {
+      setSelectionTick((n) => n + 1);
+    },
   });
 
-  // Keep TipTap editability aligned with permission changes.
   React.useEffect(() => {
     if (editor) {
       editor.setEditable(canEdit);
     }
   }, [editor, canEdit]);
 
-  // Load document whenever documentId or activeUser changes.
   React.useEffect(() => {
     let cancelled = false;
 
@@ -226,6 +275,7 @@ export function DocumentEditor({
       setLoadError(null);
       setSaveError(null);
       setSaveState('saved');
+      setReadOnlyNotice(null);
 
       try {
         const { document: loaded } = await fetchDocument(activeUser.id, documentId);
@@ -248,6 +298,7 @@ export function DocumentEditor({
           editor.setEditable(
             loaded.permission === 'owner' || loaded.permission === 'editor',
           );
+          setSelectionTick((n) => n + 1);
         }
         window.setTimeout(() => {
           isHydratingRef.current = false;
@@ -260,7 +311,7 @@ export function DocumentEditor({
         } else {
           setLoadError({
             status: 500,
-            message: 'Unable to load this document. Check that the server is running.',
+            message: 'Unable to load this document. Check that the server is running and try again.',
           });
         }
       } finally {
@@ -275,23 +326,23 @@ export function DocumentEditor({
     return () => {
       cancelled = true;
     };
-  }, [documentId, activeUser.id, editor]);
+  }, [documentId, activeUser.id, editor, reloadNonce]);
 
-  // Keyboard shortcut: Ctrl+S / Cmd+S triggers immediate save.
   React.useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         if (canEditRef.current) {
           void persistChanges(true);
+        } else {
+          showReadOnlyHint('Read-only access: ask the owner for editor permission to save changes.');
         }
       }
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [persistChanges]);
+  }, [persistChanges, showReadOnlyHint]);
 
-  // Warn before closing tab when unsaved changes or failed saves exist.
   React.useEffect(() => {
     function handleBeforeUnload(event: BeforeUnloadEvent) {
       if (saveState === 'dirty' || saveState === 'saving' || saveState === 'error') {
@@ -312,17 +363,26 @@ export function DocumentEditor({
   }, []);
 
   async function handleBackClick() {
-    if (canEdit && (saveState === 'dirty' || saveState === 'saving')) {
-      const saved = await persistChanges();
-      if (!saved) return;
-    }
-    onBack();
+    const canLeave = await confirmCanLeave();
+    if (canLeave) onBack();
   }
 
   function handleTitleChange(nextTitle: string) {
+    if (!canEdit) return;
     setTitle(nextTitle);
     latestTitleRef.current = nextTitle;
     scheduleDebouncedSave();
+  }
+
+  function handleTitleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (canEdit && editor) {
+        editor.chain().focus('start').run();
+      }
+    } else if (event.key === 'Escape') {
+      event.currentTarget.blur();
+    }
   }
 
   function handleTitleBlur() {
@@ -347,9 +407,17 @@ export function DocumentEditor({
     downloadMarkdownFile(title.trim() || doc.title, latestContentRef.current);
   }
 
+  function resolveDiscardDialog(leave: boolean) {
+    setDiscardDialogOpen(false);
+    const resolver = discardResolveRef.current;
+    discardResolveRef.current = null;
+    if (resolver) resolver(leave);
+  }
+
   if (loading) {
     return (
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <main id="main-content" className="mx-auto max-w-5xl px-4 py-8 sm:px-6" aria-busy="true">
+        <span className="sr-only">Loading document...</span>
         <div className="mb-6 flex items-center justify-between">
           <div className="h-9 w-36 animate-pulse rounded-lg bg-surface-muted" />
           <div className="h-9 w-48 animate-pulse rounded-lg bg-surface-muted" />
@@ -369,8 +437,11 @@ export function DocumentEditor({
 
   if (loadError || !doc) {
     const isForbidden = loadError?.status === 403;
+    const isNotFound = loadError?.status === 404;
+    const canRetry = !isForbidden && !isNotFound;
+
     return (
-      <main className="mx-auto max-w-xl px-4 py-16 sm:px-6">
+      <main id="main-content" className="mx-auto max-w-xl px-4 py-16 sm:px-6">
         <div className="rounded-xl border border-border bg-surface p-8 text-center shadow-paper">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-danger-bg text-danger-fg">
             {isForbidden ? (
@@ -380,7 +451,11 @@ export function DocumentEditor({
             )}
           </span>
           <h1 className="mt-4 font-serif text-2xl font-medium text-ink">
-            {isForbidden ? 'Access restricted' : 'Document unavailable'}
+            {isForbidden
+              ? 'Access restricted'
+              : isNotFound
+                ? 'Document not found'
+                : 'Could not open document'}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-ink-muted">
             {loadError?.message ?? 'This document could not be loaded.'}
@@ -388,10 +463,16 @@ export function DocumentEditor({
           {isForbidden && (
             <p className="mt-2 text-xs text-ink-subtle">
               Currently viewing as {activeUser.name} ({activeUser.email}). Switch demo
-              accounts above or return to the dashboard.
+              accounts in the top bar or ask the owner to grant access.
             </p>
           )}
-          <div className="mt-6 flex justify-center">
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+            {canRetry && (
+              <Button variant="secondary" onClick={() => setReloadNonce((n) => n + 1)}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Try again
+              </Button>
+            )}
             <Button onClick={onBack}>
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               Back to documents
@@ -402,29 +483,49 @@ export function DocumentEditor({
     );
   }
 
+  const remainingTitleChars = TITLE_MAX_LENGTH - title.length;
+
   return (
     <div className="min-h-[calc(100vh-4rem)] w-full min-w-0 overflow-x-clip pb-16">
       <div className="sticky top-16 z-20 border-b border-border bg-canvas/95 backdrop-blur-xs">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2">
-            <Button variant="ghost" size="sm" onClick={handleBackClick} className="px-2 sm:px-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => void handleBackClick()}
+              className="px-2 sm:px-3"
+            >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
               <span>Documents</span>
             </Button>
-            <Badge variant={doc.permission}>
-              {doc.permission === 'owner'
-                ? 'Owner'
-                : doc.permission === 'editor'
-                  ? 'Editor'
-                  : 'Viewer (Read-only)'}
+            <Badge
+              variant={doc.permission}
+              title={
+                isOwner
+                  ? 'You own this document'
+                  : canEdit
+                    ? 'You can rename and edit this document'
+                    : 'View-only access'
+              }
+            >
+              {isOwner ? (
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+              ) : canEdit ? (
+                <Pencil className="h-3 w-3" aria-hidden="true" />
+              ) : (
+                <Eye className="h-3 w-3" aria-hidden="true" />
+              )}
+              {isOwner ? 'Owner' : canEdit ? 'Editor' : 'Viewer (Read-only)'}
             </Badge>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
             {canEdit && (
               <div
+                role="status"
                 aria-live="polite"
-                className="flex items-center gap-1.5 px-2 text-xs font-medium"
+                className="flex items-center gap-1.5 px-1.5 text-xs font-medium sm:px-2"
               >
                 {saveState === 'saving' && (
                   <span className="inline-flex items-center gap-1.5 text-ink-muted">
@@ -433,7 +534,9 @@ export function DocumentEditor({
                   </span>
                 )}
                 {saveState === 'dirty' && (
-                  <span className="text-warn-fg">Unsaved changes</span>
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-warn-border bg-warn-bg px-2 py-0.5 text-warn-fg">
+                    Unsaved changes
+                  </span>
                 )}
                 {saveState === 'saved' && (
                   <span className="inline-flex items-center gap-1 text-success-fg">
@@ -456,11 +559,12 @@ export function DocumentEditor({
 
             {canEdit && (
               <Button
-                variant="secondary"
+                variant={saveState === 'dirty' ? 'primary' : 'secondary'}
                 size="sm"
                 onClick={() => void persistChanges(true)}
                 disabled={saveState === 'saving'}
                 aria-label="Save document"
+                aria-keyshortcuts="Control+S"
                 title="Save document (Ctrl+S)"
                 className="px-2.5 min-[440px]:px-3"
               >
@@ -473,6 +577,7 @@ export function DocumentEditor({
               variant="secondary"
               size="sm"
               onClick={handleExportMarkdown}
+              aria-label="Export document as Markdown"
               title="Download as Markdown (.md)"
             >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
@@ -500,14 +605,21 @@ export function DocumentEditor({
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-[820px] min-w-0 px-3 pt-5 sm:px-6 sm:pt-8">
+      <main id="main-content" className="mx-auto w-full max-w-[820px] min-w-0 px-3 pt-5 sm:px-6 sm:pt-8">
         {!canEdit && (
-          <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-border-strong bg-surface-muted px-4 py-3 text-sm text-ink-muted">
+          <div
+            role="note"
+            className="mb-4 flex items-start gap-2.5 rounded-xl border border-border-strong bg-surface-muted px-4 py-3 text-sm text-ink-muted"
+          >
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
             <span>
-              You have view-only access to this document. Ask{' '}
-              <span className="font-medium text-ink">{doc.ownerName}</span> for editor
-              permission to rename or edit it.
+              {readOnlyNotice ?? (
+                <>
+                  You have view-only access to this document. Ask{' '}
+                  <span className="font-medium text-ink">{doc.ownerName}</span> for editor
+                  permission to rename or edit it.
+                </>
+              )}
             </span>
           </div>
         )}
@@ -520,7 +632,7 @@ export function DocumentEditor({
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
-                {saveError} Your latest edits are still in this browser tab.
+                {saveError} Your latest edits are still safe in this browser tab.
               </span>
             </div>
             <Button
@@ -528,32 +640,49 @@ export function DocumentEditor({
               size="sm"
               onClick={() => void persistChanges(true)}
             >
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Retry save
             </Button>
           </div>
         )}
 
         <article className="w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-paper">
-          <EditorToolbar editor={editor} disabled={!canEdit} />
+          <EditorToolbar
+            editor={editor}
+            disabled={!canEdit}
+            selectionTick={selectionTick}
+          />
 
           <div className="px-5 py-6 sm:px-12 sm:py-10">
-            <label htmlFor="document-title-input" className="sr-only">
-              Document title
-            </label>
-            <input
-              id="document-title-input"
-              type="text"
-              value={title}
-              readOnly={!canEdit}
-              maxLength={120}
-              onChange={(e) => handleTitleChange(e.target.value)}
-              onBlur={handleTitleBlur}
-              placeholder="Untitled Document"
-              className={cn(
-                'w-full border-0 border-b border-transparent bg-transparent pb-2 font-serif text-3xl font-medium tracking-tight text-ink placeholder:text-ink-subtle/70 focus-visible:border-accent focus-visible:outline-none sm:text-[38px]',
-                !canEdit && 'cursor-default',
+            <div className="relative">
+              <label htmlFor="document-title-input" className="sr-only">
+                Document title
+              </label>
+              <input
+                id="document-title-input"
+                type="text"
+                value={title}
+                readOnly={!canEdit}
+                maxLength={TITLE_MAX_LENGTH}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                onKeyDown={handleTitleKeyDown}
+                onBlur={handleTitleBlur}
+                placeholder="Untitled Document"
+                title={canEdit ? 'Click to rename (press Enter to edit body)' : 'Read-only title'}
+                className={cn(
+                  'w-full rounded-none border-0 border-b border-transparent bg-transparent pb-2 font-serif text-3xl font-medium tracking-tight text-ink placeholder:text-ink-subtle/70 transition-colors focus-visible:border-accent focus-visible:outline-none sm:text-[38px]',
+                  canEdit ? 'hover:border-border-strong' : 'cursor-default',
+                )}
+              />
+              {canEdit && remainingTitleChars <= 25 && (
+                <p
+                  aria-live="polite"
+                  className="mt-1 text-right text-xs text-ink-subtle"
+                >
+                  {remainingTitleChars} characters remaining
+                </p>
               )}
-            />
+            </div>
 
             <div className="mt-1 mb-7 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/80 pb-4 text-xs text-ink-subtle">
               <span>Owner: {doc.ownerName}</span>
@@ -567,9 +696,10 @@ export function DocumentEditor({
                   <button
                     type="button"
                     onClick={() => setShareOpen(true)}
-                    className="underline decoration-border-strong underline-offset-2 hover:text-ink cursor-pointer"
+                    className="rounded-sm underline decoration-border-strong underline-offset-2 hover:text-ink cursor-pointer"
                   >
-                    Shared with {doc.shares.length}
+                    Shared with {doc.shares.length}{' '}
+                    {doc.shares.length === 1 ? 'person' : 'people'}
                   </button>
                 </>
               )}
@@ -585,6 +715,18 @@ export function DocumentEditor({
             </div>
           </div>
         </article>
+
+        {canEdit && (
+          <p className="mt-3 text-center text-xs text-ink-subtle">
+            Shortcuts: <kbd className="rounded border border-border bg-surface px-1 font-mono text-[10px]">Ctrl+S</kbd> save
+            {' '}&middot;{' '}
+            <kbd className="rounded border border-border bg-surface px-1 font-mono text-[10px]">Ctrl+B</kbd> bold
+            {' '}&middot;{' '}
+            <kbd className="rounded border border-border bg-surface px-1 font-mono text-[10px]">Ctrl+I</kbd> italic
+            {' '}&middot;{' '}
+            <kbd className="rounded border border-border bg-surface px-1 font-mono text-[10px]">Ctrl+U</kbd> underline
+          </p>
+        )}
       </main>
 
       <ShareDialog
@@ -598,6 +740,19 @@ export function DocumentEditor({
         activeUser={activeUser}
         allUsers={allUsers}
         onSharesUpdated={handleSharesUpdated}
+      />
+
+      <ConfirmDialog
+        open={discardDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) resolveDiscardDialog(false);
+        }}
+        title="Unsaved changes could not be saved"
+        description="Your latest edits have not been persisted to the server yet. Stay on this page to retry saving, or discard your unsaved edits and leave."
+        confirmLabel="Discard and leave"
+        cancelLabel="Stay and retry"
+        destructive
+        onConfirm={() => resolveDiscardDialog(true)}
       />
     </div>
   );

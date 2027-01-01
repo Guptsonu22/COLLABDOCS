@@ -5,6 +5,9 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Eye,
+  Pencil,
+  ShieldCheck,
   Trash2,
   UserPlus,
 } from 'lucide-react';
@@ -272,7 +275,10 @@ export function ShareDialog({
               </div>
             )}
 
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-ink-subtle">
+                Viewers can read and export. Editors can also rename and edit.
+              </p>
               <Button type="submit" disabled={submitting}>
                 <UserPlus className="h-4 w-4" aria-hidden="true" />
                 {submitting ? 'Saving...' : 'Grant access'}
@@ -281,7 +287,7 @@ export function ShareDialog({
           </form>
         ) : (
           <div className="rounded-lg border border-border bg-surface-muted px-3.5 py-3 text-sm text-ink-muted">
-            Only the document owner ({owner.name}) can invite collaborators or change permissions.
+            You have <span className="font-medium text-ink">{permission === 'editor' ? 'editor' : 'view-only'}</span> access. Only the owner ({owner.name}) can invite collaborators, change roles, or remove access.
           </div>
         )}
 
@@ -327,7 +333,10 @@ export function ShareDialog({
                   <p className="truncate text-xs text-ink-muted">{owner.email}</p>
                 </div>
               </div>
-              <Badge variant="owner">Owner</Badge>
+              <Badge variant="owner">
+                <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                Owner
+              </Badge>
             </li>
 
             {shares.map((share) => {
@@ -380,6 +389,11 @@ export function ShareDialog({
                     </div>
                   ) : (
                     <Badge variant={share.permission === 'editor' ? 'editor' : 'viewer'}>
+                      {share.permission === 'editor' ? (
+                        <Pencil className="h-3 w-3" aria-hidden="true" />
+                      ) : (
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                      )}
                       {share.permission === 'editor' ? 'Editor' : 'Viewer'}
                     </Badge>
                   )}
