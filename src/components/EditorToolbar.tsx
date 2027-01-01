@@ -17,8 +17,26 @@ import { cn } from '@/lib/utils';
 interface EditorToolbarProps {
   editor: Editor | null;
   disabled: boolean;
-  /** Bumped on TipTap selection/transaction changes so active states stay live. */
-  selectionTick: number;
+}
+
+function getToolbarSnapshot(editor: Editor): string {
+  const isBulletList = editor.isActive('bulletList');
+  const isOrderedList = editor.isActive('orderedList');
+  const isParagraph = editor.isActive('paragraph') && !isBulletList && !isOrderedList;
+  return [
+    editor.can().undo(),
+    editor.can().redo(),
+    isParagraph,
+    editor.isActive('heading', { level: 1 }),
+    editor.isActive('heading', { level: 2 }),
+    editor.isActive('bold'),
+    editor.isActive('italic'),
+    editor.isActive('underline'),
+    isBulletList,
+    isOrderedList,
+  ]
+    .map((flag) => (flag ? '1' : '0'))
+    .join('');
 }
 
 interface ToolbarButtonProps {
@@ -70,13 +88,29 @@ function Divider() {
   return <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-border min-[420px]:inline-block" />;
 }
 
-export function EditorToolbar({ editor, disabled, selectionTick }: EditorToolbarProps) {
+export function EditorToolbar({ editor, disabled }: EditorToolbarProps) {
   const toolbarRef = React.useRef<HTMLDivElement | null>(null);
+  const [snapshot, setSnapshot] = React.useState('');
+
+  // Localize selection/formatting rerenders to the toolbar rather than the whole editor page.
+  React.useEffect(() => {
+    if (!editor) return;
+    const sync = () => {
+      const next = getToolbarSnapshot(editor);
+      setSnapshot((prev) => (prev === next ? prev : next));
+    };
+    sync();
+    editor.on('selectionUpdate', sync);
+    editor.on('transaction', sync);
+    return () => {
+      editor.off('selectionUpdate', sync);
+      editor.off('transaction', sync);
+    };
+  }, [editor]);
 
   if (!editor) return null;
 
-  // Read live marks/blocks using selectionTick to force fresh evaluation on cursor moves.
-  void selectionTick;
+  void snapshot;
 
   const isHeading1 = editor.isActive('heading', { level: 1 });
   const isHeading2 = editor.isActive('heading', { level: 2 });

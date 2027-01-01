@@ -142,6 +142,13 @@ export const updateDocumentSchema = z
   .object({
     title: safeTitleSchema.optional(),
     contentJson: documentContentSchema.optional(),
+    expectedUpdatedAt: z
+      .string()
+      .max(64)
+      .refine((val) => !Number.isNaN(Date.parse(val)), {
+        message: 'expectedUpdatedAt must be a valid ISO timestamp.',
+      })
+      .optional(),
     ownerId: z.string().max(128).optional(),
     owner_id: z.string().max(128).optional(),
   })

@@ -17,9 +17,10 @@ import {
 import { AppHeader } from '@/components/AppHeader';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Dashboard } from '@/components/Dashboard';
-import { DocumentEditor } from '@/components/DocumentEditor';
 import { ShareDialog } from '@/components/ShareDialog';
 import { UploadDialog } from '@/components/UploadDialog';
+
+const DocumentEditor = React.lazy(() => import('@/components/DocumentEditor'));
 
 const ACTIVE_USER_STORAGE_KEY = 'collabdocs.activeUserId';
 
@@ -69,6 +70,8 @@ export default function App() {
   const [toast, setToast] = React.useState<ToastMessage | null>(null);
   const hasLoadedDashboardOnceRef = React.useRef(false);
   const editorLeaveGuardRef = React.useRef<(() => Promise<boolean>) | null>(null);
+  const listRequestSeqRef = React.useRef(0);
+  const listAbortRef = React.useRef<AbortController | null>(null);
 
   const registerLeaveGuard = React.useCallback((guard: (() => Promise<boolean>) | null) => {
     editorLeaveGuardRef.current = guard;
@@ -137,6 +140,11 @@ export default function App() {
 
   const loadDocuments = React.useCallback(
     async (userId: string, query: string, isSearchUpdate = false) => {
+      listAbortRef.current?.abort();
+      const controller = new AbortController();
+      listAbortRef.current = controller;
+      const requestSeq = ++listRequestSeqRef.current;
+
       if (isSearchUpdate && hasLoadedDashboardOnceRef.current) {
         setDocsSearching(true);
       } else {
@@ -144,23 +152,39 @@ export default function App() {
       }
       setDocsError(null);
       try {
-        const result = await fetchDocuments(userId, query);
+        const result = await fetchDocuments(userId, query, controller.signal);
+        // Drop stale out-of-order responses so older searches never overwrite newer results.
+        if (requestSeq !== listRequestSeqRef.current) return;
         setOwned(result.owned);
         setShared(result.shared);
         hasLoadedDashboardOnceRef.current = true;
       } catch (err) {
+        if (
+          requestSeq !== listRequestSeqRef.current ||
+          (err instanceof DOMException && err.name === 'AbortError')
+        ) {
+          return;
+        }
         setDocsError(
           err instanceof ApiClientError
             ? err.message
             : 'Unable to load documents right now. Check your connection and try again.',
         );
       } finally {
-        setDocsLoading(false);
-        setDocsSearching(false);
+        if (requestSeq === listRequestSeqRef.current) {
+          setDocsLoading(false);
+          setDocsSearching(false);
+        }
       }
     },
     [],
   );
+
+  React.useEffect(() => {
+    return () => {
+      listAbortRef.current?.abort();
+    };
+  }, []);
 
   React.useEffect(() => {
     if (!activeUserId || activeDocId !== null) return;
@@ -298,16 +322,27 @@ export default function App() {
       />
 
       {activeDocId ? (
-        <DocumentEditor
-          documentId={activeDocId}
-          activeUser={activeUser}
-          allUsers={users}
-          onBack={() => navigateTo(null)}
-          onRequestDelete={(doc) =>
-            setDeleteTarget({ id: doc.id, title: doc.title, fromEditor: true })
+        <React.Suspense
+          fallback={
+            <main id="main-content" className="mx-auto max-w-5xl px-4 py-12 sm:px-6" role="status">
+              <div className="mx-auto flex max-w-[820px] items-center justify-center gap-2.5 rounded-xl border border-border bg-surface p-12 text-sm text-ink-muted shadow-paper">
+                <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden="true" />
+                Loading editor...
+              </div>
+            </main>
           }
-          onRegisterLeaveGuard={registerLeaveGuard}
-        />
+        >
+          <DocumentEditor
+            documentId={activeDocId}
+            activeUser={activeUser}
+            allUsers={users}
+            onBack={() => navigateTo(null)}
+            onRequestDelete={(doc) =>
+              setDeleteTarget({ id: doc.id, title: doc.title, fromEditor: true })
+            }
+            onRegisterLeaveGuard={registerLeaveGuard}
+          />
+        </React.Suspense>
       ) : (
         <Dashboard
           activeUser={activeUser}

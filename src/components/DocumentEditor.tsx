@@ -62,10 +62,10 @@ export function DocumentEditor({
 
   const [saveState, setSaveState] = React.useState<SaveState>('saved');
   const [saveError, setSaveError] = React.useState<string | null>(null);
+  const [hasConflict, setHasConflict] = React.useState(false);
   const [lastSavedAt, setLastSavedAt] = React.useState<string | null>(null);
   const [readOnlyNotice, setReadOnlyNotice] = React.useState<string | null>(null);
   const [shareOpen, setShareOpen] = React.useState(false);
-  const [selectionTick, setSelectionTick] = React.useState(0);
 
   const [discardDialogOpen, setDiscardDialogOpen] = React.useState(false);
   const discardResolveRef = React.useRef<((leave: boolean) => void) | null>(null);
@@ -77,9 +77,11 @@ export function DocumentEditor({
 
   const latestTitleRef = React.useRef('');
   const latestContentRef = React.useRef<JSONContent | null>(null);
-  const lastPersistedRef = React.useRef<{ title: string; contentStr: string } | null>(
-    null,
-  );
+  const lastPersistedRef = React.useRef<{
+    title: string;
+    contentStr: string;
+    updatedAt: string;
+  } | null>(null);
   const activeDocIdRef = React.useRef(documentId);
   const activeUserIdRef = React.useRef(activeUser.id);
   const canEditRef = React.useRef(false);
@@ -140,6 +142,7 @@ export function DocumentEditor({
       const response = await updateDocument(targetUserId, targetDocId, {
         title: sanitizedTitle,
         contentJson: content,
+        expectedUpdatedAt: lastPersistedRef.current?.updatedAt,
       });
 
       if (
@@ -149,7 +152,9 @@ export function DocumentEditor({
         lastPersistedRef.current = {
           title: response.document.title,
           contentStr: JSON.stringify(response.document.contentJson),
+          updatedAt: response.document.updatedAt,
         };
+        setHasConflict(false);
         setLastSavedAt(response.document.updatedAt);
         setDoc((prev) =>
           prev
@@ -175,12 +180,19 @@ export function DocumentEditor({
         activeDocIdRef.current === targetDocId &&
         activeUserIdRef.current === targetUserId
       ) {
-        const message =
-          err instanceof ApiClientError
-            ? err.message
-            : 'Unable to save changes to the server. Check your connection and try again.';
-        setSaveState('error');
-        setSaveError(message);
+        if (err instanceof ApiClientError && err.status === 409) {
+          setHasConflict(true);
+          setSaveState('error');
+          setSaveError(err.message);
+        } else {
+          const message =
+            err instanceof ApiClientError
+              ? err.message
+              : 'Unable to save changes to the server. Check your connection and try again.';
+          setHasConflict(false);
+          setSaveState('error');
+          setSaveError(message);
+        }
       }
       return false;
     } finally {
@@ -248,12 +260,6 @@ export function DocumentEditor({
       setWordCount(countContentWords(json));
       scheduleDebouncedSave();
     },
-    onSelectionUpdate: () => {
-      setSelectionTick((n) => n + 1);
-    },
-    onTransaction: () => {
-      setSelectionTick((n) => n + 1);
-    },
   });
 
   React.useEffect(() => {
@@ -264,6 +270,7 @@ export function DocumentEditor({
 
   React.useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
 
     if (debounceRef.current !== null) {
       window.clearTimeout(debounceRef.current);
@@ -274,11 +281,16 @@ export function DocumentEditor({
       setLoading(true);
       setLoadError(null);
       setSaveError(null);
+      setHasConflict(false);
       setSaveState('saved');
       setReadOnlyNotice(null);
 
       try {
-        const { document: loaded } = await fetchDocument(activeUser.id, documentId);
+        const { document: loaded } = await fetchDocument(
+          activeUser.id,
+          documentId,
+          controller.signal,
+        );
         if (cancelled) return;
 
         isHydratingRef.current = true;
@@ -289,6 +301,7 @@ export function DocumentEditor({
         lastPersistedRef.current = {
           title: loaded.title,
           contentStr: JSON.stringify(loaded.contentJson),
+          updatedAt: loaded.updatedAt,
         };
         setLastSavedAt(loaded.updatedAt);
         setWordCount(countContentWords(loaded.contentJson));
@@ -298,13 +311,12 @@ export function DocumentEditor({
           editor.setEditable(
             loaded.permission === 'owner' || loaded.permission === 'editor',
           );
-          setSelectionTick((n) => n + 1);
         }
         window.setTimeout(() => {
           isHydratingRef.current = false;
         }, 0);
       } catch (err) {
-        if (cancelled) return;
+        if (cancelled || (err instanceof DOMException && err.name === 'AbortError')) return;
         setDoc(null);
         if (err instanceof ApiClientError) {
           setLoadError({ status: err.status, message: err.message });
@@ -325,6 +337,7 @@ export function DocumentEditor({
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [documentId, activeUser.id, editor, reloadNonce]);
 
@@ -638,20 +651,18 @@ export function DocumentEditor({
             <Button
               variant="dangerOutline"
               size="sm"
-              onClick={() => void persistChanges(true)}
+              onClick={() =>
+                hasConflict ? setReloadNonce((n) => n + 1) : void persistChanges(true)
+              }
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry save
+              {hasConflict ? 'Reload latest' : 'Retry save'}
             </Button>
           </div>
         )}
 
         <article className="w-full min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-paper">
-          <EditorToolbar
-            editor={editor}
-            disabled={!canEdit}
-            selectionTick={selectionTick}
-          />
+          <EditorToolbar editor={editor} disabled={!canEdit} />
 
           <div className="px-5 py-6 sm:px-12 sm:py-10">
             <div className="relative">
@@ -757,3 +768,5 @@ export function DocumentEditor({
     </div>
   );
 }
+
+export default DocumentEditor;

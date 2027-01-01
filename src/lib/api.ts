@@ -53,6 +53,7 @@ export async function fetchUsers(): Promise<{ users: User[]; demoAuthNotice: str
 export async function fetchDocuments(
   activeUserId: string,
   query?: string,
+  signal?: AbortSignal,
 ): Promise<DocumentListResponse> {
   const params = new URLSearchParams();
   if (query && query.trim()) {
@@ -61,6 +62,7 @@ export async function fetchDocuments(
   const suffix = params.toString() ? `?${params.toString()}` : '';
   const response = await fetch(`/api/documents${suffix}`, {
     headers: userHeaders(activeUserId),
+    signal,
   });
   return parseResponse(response);
 }
@@ -68,9 +70,11 @@ export async function fetchDocuments(
 export async function fetchDocument(
   activeUserId: string,
   documentId: string,
+  signal?: AbortSignal,
 ): Promise<{ document: DocumentDetail }> {
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}`, {
     headers: userHeaders(activeUserId),
+    signal,
   });
   return parseResponse(response);
 }
@@ -93,7 +97,7 @@ export async function createDocument(
 export async function updateDocument(
   activeUserId: string,
   documentId: string,
-  payload: { title?: string; contentJson?: JSONContent },
+  payload: { title?: string; contentJson?: JSONContent; expectedUpdatedAt?: string },
 ): Promise<{ document: DocumentDetail }> {
   const response = await fetch(`/api/documents/${encodeURIComponent(documentId)}`, {
     method: 'PATCH',

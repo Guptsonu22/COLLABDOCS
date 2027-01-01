@@ -1,8 +1,9 @@
-import { Router, type RequestHandler } from 'express';
+import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import multer from 'multer';
 import type { JSONContent } from '../../shared/types.js';
 import type { AppDatabase } from '../db.js';
 import { createDemoAuthMiddleware } from '../middleware/auth.js';
+import { AppError } from '../middleware/errors.js';
 import {
   assertSafeContentBounds,
   createDocumentSchema,
@@ -14,6 +15,22 @@ import {
 } from '../schemas.js';
 import { DocumentService } from '../services/documents.js';
 import { parseImportedFile } from '../services/fileImport.js';
+
+function requireJsonContentType(req: Request, _res: Response, next: NextFunction): void {
+  const contentLength = Number(req.header('content-length') ?? '0');
+  const hasBody = contentLength > 0 || req.header('transfer-encoding') !== undefined;
+  if (hasBody && !req.is('application/json')) {
+    next(
+      new AppError(
+        415,
+        'UNSUPPORTED_MEDIA_TYPE',
+        'Requests with a body must use Content-Type: application/json.',
+      ),
+    );
+    return;
+  }
+  next();
+}
 
 export function createDocumentsRouter(
   db: AppDatabase,
@@ -50,7 +67,7 @@ export function createDocumentsRouter(
     }
   });
 
-  router.post('/', applyMutationLimit, (req, res, next) => {
+  router.post('/', applyMutationLimit, requireJsonContentType, (req, res, next) => {
     try {
       if (req.body && typeof req.body === 'object' && 'contentJson' in req.body) {
         assertSafeContentBounds((req.body as { contentJson?: unknown }).contentJson);
@@ -99,7 +116,7 @@ export function createDocumentsRouter(
     }
   });
 
-  router.patch('/:id', (req, res, next) => {
+  router.patch('/:id', requireJsonContentType, (req, res, next) => {
     try {
       const docId = resourceIdSchema.parse(req.params.id);
       if (req.body && typeof req.body === 'object' && 'contentJson' in req.body) {
@@ -109,6 +126,7 @@ export function createDocumentsRouter(
       const document = service.update(req.demoUser!.id, docId, {
         title: parsed.title,
         contentJson: parsed.contentJson as JSONContent | undefined,
+        expectedUpdatedAt: parsed.expectedUpdatedAt,
         ownerId: parsed.ownerId,
         owner_id: parsed.owner_id,
       });
@@ -138,7 +156,7 @@ export function createDocumentsRouter(
     }
   });
 
-  router.post('/:id/share', applyMutationLimit, (req, res, next) => {
+  router.post('/:id/share', applyMutationLimit, requireJsonContentType, (req, res, next) => {
     try {
       const docId = resourceIdSchema.parse(req.params.id);
       const parsed = shareDocumentSchema.parse(req.body ?? {});

@@ -283,6 +283,7 @@ export class DocumentService {
     input: {
       title?: string;
       contentJson?: JSONContent;
+      expectedUpdatedAt?: string;
       ownerId?: string;
       owner_id?: string;
     },
@@ -318,20 +319,52 @@ export class DocumentService {
       );
     }
 
+    if (
+      input.expectedUpdatedAt !== undefined &&
+      input.expectedUpdatedAt !== row.updated_at
+    ) {
+      throw new AppError(
+        409,
+        'VERSION_CONFLICT',
+        'This document was updated elsewhere. Reload the latest version to avoid overwriting newer edits.',
+      );
+    }
+
     const nextTitle = input.title ?? row.title;
     const nextContent =
       input.contentJson !== undefined ? JSON.stringify(input.contentJson) : row.content_json;
-    const updatedAt = new Date().toISOString();
+    // Guarantee monotonic timestamps so rapid consecutive saves always advance the version token.
+    const previousMs = Date.parse(row.updated_at);
+    const nextMs = Number.isFinite(previousMs) ? Math.max(Date.now(), previousMs + 1) : Date.now();
+    const updatedAt = new Date(nextMs).toISOString();
 
-    this.db
-      .prepare(
-        `
-        UPDATE documents
-        SET title = ?, content_json = ?, updated_at = ?
-        WHERE id = ?
-        `,
-      )
-      .run(nextTitle, nextContent, updatedAt, docId);
+    const result = input.expectedUpdatedAt !== undefined
+      ? this.db
+          .prepare(
+            `
+            UPDATE documents
+            SET title = ?, content_json = ?, updated_at = ?
+            WHERE id = ? AND updated_at = ?
+            `,
+          )
+          .run(nextTitle, nextContent, updatedAt, docId, input.expectedUpdatedAt)
+      : this.db
+          .prepare(
+            `
+            UPDATE documents
+            SET title = ?, content_json = ?, updated_at = ?
+            WHERE id = ?
+            `,
+          )
+          .run(nextTitle, nextContent, updatedAt, docId);
+
+    if (result.changes === 0) {
+      throw new AppError(
+        409,
+        'VERSION_CONFLICT',
+        'This document was updated elsewhere. Reload the latest version to avoid overwriting newer edits.',
+      );
+    }
 
     return this.getById(userId, docId);
   }

@@ -161,7 +161,9 @@ export function UploadDialog({
                 <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent-soft text-accent">
                   <FileText className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <p className="text-sm font-medium text-ink">{selectedFile.name}</p>
+                <p className="max-w-full truncate px-2 text-sm font-medium text-ink" title={selectedFile.name}>
+                  {selectedFile.name}
+                </p>
                 <p className="text-xs text-ink-muted">
                   {(selectedFile.size / 1024).toFixed(1)} KB ready to import
                 </p>

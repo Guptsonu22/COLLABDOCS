@@ -323,4 +323,164 @@ describe('CollabDocs regression & edge cases', () => {
     expect(malformed.type).toBe('doc');
     expect(malformed.content).toHaveLength(3);
   });
+
+  it('prevents stale overwrites with optimistic concurrency (409 VERSION_CONFLICT) and monotonic timestamps', async () => {
+    const initial = await request(app)
+      .get('/api/documents/doc-q1-roadmap')
+      .set('X-Demo-User-Id', SONU_ID);
+    const v1UpdatedAt = initial.body.document.updatedAt as string;
+
+    // Sonu saves a newer edit (v2).
+    const sonuSave = await request(app)
+      .patch('/api/documents/doc-q1-roadmap')
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({
+        title: 'Q1 Roadmap v2',
+        expectedUpdatedAt: v1UpdatedAt,
+      });
+    expect(sonuSave.status).toBe(200);
+    const v2UpdatedAt = sonuSave.body.document.updatedAt as string;
+    expect(Date.parse(v2UpdatedAt)).toBeGreaterThan(Date.parse(v1UpdatedAt));
+
+    // Rahul (editor) attempts to save using stale v1 timestamp -> 409 conflict.
+    const staleRahulSave = await request(app)
+      .patch('/api/documents/doc-q1-roadmap')
+      .set('X-Demo-User-Id', RAHUL_ID)
+      .send({
+        title: 'Stale Overwrite Attempt',
+        expectedUpdatedAt: v1UpdatedAt,
+      });
+    expect(staleRahulSave.status).toBe(409);
+    expect(staleRahulSave.body.error.code).toBe('VERSION_CONFLICT');
+
+    // Confirm Sonu's v2 title was NOT overwritten.
+    const check = await request(app)
+      .get('/api/documents/doc-q1-roadmap')
+      .set('X-Demo-User-Id', SONU_ID);
+    expect(check.body.document.title).toBe('Q1 Roadmap v2');
+
+    // Rahul retries with latest v2 token -> succeeds (v3).
+    const freshRahulSave = await request(app)
+      .patch('/api/documents/doc-q1-roadmap')
+      .set('X-Demo-User-Id', RAHUL_ID)
+      .send({
+        title: 'Q1 Roadmap v3',
+        expectedUpdatedAt: v2UpdatedAt,
+      });
+    expect(freshRahulSave.status).toBe(200);
+    expect(freshRahulSave.body.document.title).toBe('Q1 Roadmap v3');
+  });
+
+  it('rejects non-JSON request bodies with 415 UNSUPPORTED_MEDIA_TYPE', async () => {
+    const postText = await request(app)
+      .post('/api/documents')
+      .set('X-Demo-User-Id', SONU_ID)
+      .set('Content-Type', 'text/plain')
+      .send('title=oops');
+    expect(postText.status).toBe(415);
+    expect(postText.body.error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+
+    const patchText = await request(app)
+      .patch('/api/documents/doc-q1-roadmap')
+      .set('X-Demo-User-Id', SONU_ID)
+      .set('Content-Type', 'text/plain')
+      .send('hello');
+    expect(patchText.status).toBe(415);
+
+    const shareText = await request(app)
+      .post('/api/documents/doc-q1-roadmap/share')
+      .set('X-Demo-User-Id', SONU_ID)
+      .set('Content-Type', 'text/plain')
+      .send('email=rahul@example.com');
+    expect(shareText.status).toBe(415);
+  });
+
+  it('handles Unicode/emoji, duplicate titles, long upload filenames, and share downgrade/duplicate flows', async () => {
+    const unicodeTitle = '🚀 Café résumé 日本語';
+    const d1 = await request(app)
+      .post('/api/documents')
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({
+        title: unicodeTitle,
+        contentJson: {
+          type: 'doc',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: '東京 notes ✅' }] }],
+        },
+      });
+    const d2 = await request(app)
+      .post('/api/documents')
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({ title: unicodeTitle });
+
+    expect(d1.status).toBe(201);
+    expect(d2.status).toBe(201);
+    expect(d1.body.document.id).not.toBe(d2.body.document.id);
+
+    const searchEmoji = await request(app)
+      .get(`/api/documents?q=${encodeURIComponent('Café')}`)
+      .set('X-Demo-User-Id', SONU_ID);
+    expect(searchEmoji.body.owned.length).toBeGreaterThanOrEqual(2);
+
+    // Very long filename truncates cleanly to <= 120 chars.
+    const longFilename = `${'a'.repeat(180)}.md`;
+    const longUpload = await request(app)
+      .post('/api/documents/import')
+      .set('X-Demo-User-Id', SONU_ID)
+      .attach('file', Buffer.from('# 長いファイル名\n\nUnicode body 🎉', 'utf-8'), {
+        filename: longFilename,
+        contentType: 'text/markdown',
+      });
+    expect(longUpload.status).toBe(201);
+    expect(longUpload.body.document.title.length).toBeLessThanOrEqual(120);
+
+    // Duplicate share + downgrade editor -> viewer + double revoke 404.
+    const docId = d1.body.document.id as string;
+    const s1 = await request(app)
+      .post(`/api/documents/${docId}/share`)
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({ email: 'rahul@example.com', permission: 'editor' });
+    expect(s1.status).toBe(201);
+
+    const sDup = await request(app)
+      .post(`/api/documents/${docId}/share`)
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({ email: 'rahul@example.com', permission: 'editor' });
+    expect(sDup.status).toBe(200);
+    expect(sDup.body.updated).toBe(true);
+    expect(sDup.body.shares).toHaveLength(1);
+
+    const sDowngrade = await request(app)
+      .post(`/api/documents/${docId}/share`)
+      .set('X-Demo-User-Id', SONU_ID)
+      .send({ email: 'rahul@example.com', permission: 'viewer' });
+    expect(sDowngrade.status).toBe(200);
+    expect(sDowngrade.body.share.permission).toBe('viewer');
+
+    const editAfterDowngrade = await request(app)
+      .patch(`/api/documents/${docId}`)
+      .set('X-Demo-User-Id', RAHUL_ID)
+      .send({ title: 'Blocked Now' });
+    expect(editAfterDowngrade.status).toBe(403);
+
+    const revoke1 = await request(app)
+      .delete(`/api/documents/${docId}/shares/${RAHUL_ID}`)
+      .set('X-Demo-User-Id', SONU_ID);
+    expect(revoke1.status).toBe(200);
+
+    const revoke2 = await request(app)
+      .delete(`/api/documents/${docId}/shares/${RAHUL_ID}`)
+      .set('X-Demo-User-Id', SONU_ID);
+    expect(revoke2.status).toBe(404);
+  });
+
+  it('reports 503 safely on /api/health if SQLite database is unavailable', async () => {
+    const isolatedDb = initDatabase(':memory:');
+    const isolatedApp = createApp({ db: isolatedDb, maxUploadBytes: MAX_UPLOAD_BYTES });
+    isolatedDb.close();
+
+    const healthDown = await request(isolatedApp).get('/api/health');
+    expect(healthDown.status).toBe(503);
+    expect(healthDown.body.error.code).toBe('DATABASE_UNAVAILABLE');
+    expect(healthDown.body.error.stack).toBeUndefined();
+  });
 });
