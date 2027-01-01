@@ -19,7 +19,7 @@ CollabDocs is a lightweight collaborative document workspace built for the Ajaia
 - **Backend**: Node.js (`>= 20.0.0`, tested locally on `v24.21.0`), Express 4, TypeScript (`NodeNext`), Zod 3, Multer v2 (`memoryStorage`), `dotenv`.
 - **Database**: SQLite via `better-sqlite3` (`WAL` mode, `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`).
 - **Testing**: Vitest 3 + Supertest 7 with isolated temporary SQLite database files.
-- **Deployment target**: Single Node.js web service on Render configured via [`render.yaml`](./render.yaml) with a persistent disk mounted at `/var/data`.
+- **Deployment target**: Single Node.js web service deployed live at **https://collabdocs-cdcj.onrender.com** (Render Free tier, ephemeral SQLite; [`render.yaml`](./render.yaml) configures Starter + persistent `/var/data` disk for durable production storage).
 
 ## Installation
 
@@ -115,7 +115,7 @@ Starter documents seeded once on a fresh database (protected by an `app_meta` se
 
 Key limitations:
 - No real-time multi-cursor collaboration (concurrent saves use last-write-wins).
-- Single-node SQLite and in-memory rate limiting (not horizontally multi-replica safe).
+- Single-node SQLite and in-memory rate limiting (not horizontally multi-replica safe). The live Render Free-tier instance uses ephemeral storage (`/opt/render/project/src/data/collabdocs.sqlite`), so data resets on inactivity spin-down or redeploy unless upgraded to a paid Starter instance with the `/var/data` disk in [`render.yaml`](./render.yaml). Also note Render Free instances can take ~50s to wake from sleep on first request.
 - Fixed demo accounts; sharing error messages list seeded demo emails for reviewer convenience.
 - `npm audit` reports `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`, production high, mitigated via pre-Zod bounds checks) plus dev-only advisories under `vitest@3.2.7` (`@vitest/mocker`, `tinypool`). Breaking major upgrades to Zod v4 and Vitest v5 are deferred.
 

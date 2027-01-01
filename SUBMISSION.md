@@ -3,7 +3,7 @@
 - **Product Name**: CollabDocs (Shared Document Workspace)
 - **Candidate**: Sonu Kumar (`sonugupta411093@gmail.com`)
 - **Role**: AI-Native Full Stack Product Engineer (Ajaia LLC)
-- **Live Deployment URL**: `[ADD_VERIFIED_RENDER_URL_AFTER_DEPLOYING]` (configured via [`render.yaml`](./render.yaml); not yet deployed or verified live from this local session)
+- **Live Deployment URL**: https://collabdocs-cdcj.onrender.com (Render Free web service, Node `26.15.1`, verified live `2027-01-01`; ephemeral SQLite resets on sleep/redeploy, persistent `/var/data` disk configured in [`render.yaml`](./render.yaml))
 - **GitHub URL**: https://github.com/Guptsonu22/COLLABDOCS
 - **Google Drive URL**: `[ADD_GOOGLE_DRIVE_FOLDER_URL]`
 - **Walkthrough Video URL**: `[ADD_LOOM_OR_YOUTUBE_VIDEO_URL]` (also tracked in [`walkthrough_url.txt`](./walkthrough_url.txt))
@@ -37,7 +37,7 @@ Starter documents seeded on a fresh SQLite database:
 - **Typecheck**: `npm run typecheck` passed (`0` errors, client + server).
 - **Automated Tests**: `npm test` passed (`5/5` files, `34/34` tests across `tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
 - **Production Build**: `npm run build` passed (`index-*.js` `448.64 kB` / `141.55 kB` gzipped + lazy `DocumentEditor-*.js` `342.74 kB` / `104.30 kB` gzipped + `dist-server/`; zero chunk warnings).
-- **Local Production QA**: Verified compiled builds end to end across `390x844` mobile, `768x1024` tablet, `1024x768` laptop, and `1440x900` desktop viewports with `0` console errors, `0` CSP violations, lazy-chunk loading, deterministic autosave race & `500` no-retry-loop checks, real `409 VERSION_CONFLICT` recovery, full E2E user journey, and live outage-recovery testing (`ERR_CONNECTION_REFUSED` -> `Retry save` -> restart -> reload persistence).
+- **Live Production Verification (`https://collabdocs-cdcj.onrender.com`)**: Verified `GET /api/health` (`200`, `database: "connected"`), all security headers (`CSP`, `HSTS`, `DENY`, `nosniff`, `no-store`), negative API/RBAC checks (`401`/`403`/`415`/`404`), create/bold/save/refresh persistence, `.md` upload, share/viewer-lock/editor/revoke/delete, `390x844` mobile layout, `0` console errors, and `0` CSP violations. Live workspace was cleaned back to the 4 seeded demo docs.
 
 ## Exact Repository Files Included
 
@@ -115,10 +115,9 @@ Starter documents seeded on a fresh SQLite database:
 
 ## Incomplete Items & Remaining Manual Steps
 
-1. **Commit & push remaining uncommitted files** (`server/index.ts`, `server/routes/health.ts`, `src/components/Dashboard.tsx`, `tests/regression.test.ts`, `tests/frontendUtils.test.ts`, `TEST_REPORT.md`, `DEPLOYMENT_REPORT.md`, and updated docs) to `origin/main`.
-2. **Deploy to Render** via [`render.yaml`](./render.yaml) (Blueprint, `starter` plan with `/var/data` disk) and run the 7 live checks in [`DEPLOYMENT_REPORT.md`](./DEPLOYMENT_REPORT.md).
-3. **Record a 3 to 5 minute walkthrough video** (Loom or unlisted YouTube), save the link in `walkthrough_url.txt`, and update the URL placeholders above.
-4. **Upload the submission package** (excluding `node_modules/` and `data/`) to Google Drive and update the Google Drive URL placeholder above.
+1. **Record a 3 to 5 minute walkthrough video** (Loom or unlisted YouTube), save the link in [`walkthrough_url.txt`](./walkthrough_url.txt), and update the video URL placeholder above.
+2. **Upload the submission package** (excluding `node_modules/` and `data/`) to Google Drive and update the Google Drive URL placeholder above.
+3. **Optional durable storage upgrade**: Current live deployment uses Render's Free tier (no card required for reviewers; SQLite resets on sleep/restart). Upgrade to Starter plan + `/var/data` disk via [`render.yaml`](./render.yaml) if persistent live production storage is needed beyond assessment review.
 
 ## What I Would Build Next (With Another 2 to 4 Hours)
 

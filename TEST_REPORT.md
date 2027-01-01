@@ -87,4 +87,4 @@
 - **Single-instance SQLite & rate limiter**: Appropriate for a single Render web service with a persistent disk at `/var/data`, not horizontal multi-replica scaling.
 - **Vite bundle size warning**: Main JS chunk is `788.58 kB` minified (`244.74 kB` gzipped) because TipTap/ProseMirror loads eagerly.
 - **Dependency advisory tracked**: `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`); mitigated by pre-Zod iterative bounds checks, deferred major upgrade to Zod v4.
-- **Live Render deployment not yet tested**: Pending push and Render Blueprint deployment.
+- **Live Render deployment verified (`https://collabdocs-cdcj.onrender.com`)**: Verified `/api/health` (`200`), security headers, SPA refresh, RBAC (`401`/`403`/`415`/`404`), create/bold/save/refresh, `.md` upload, share/viewer/editor/revoke/delete, `390x844` mobile layout, `0` console errors, and `0` CSP violations. Free-tier instance uses ephemeral SQLite (resets on sleep/redeploy).

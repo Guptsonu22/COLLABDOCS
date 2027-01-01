@@ -59,6 +59,6 @@ No real credentials, API keys, private files, or SQLite databases are tracked in
 1. **No real authentication/authorization tokens**: Must add hashed passwords or OAuth/OIDC, signed `HttpOnly` `Secure` `SameSite` session cookies, and CSRF protection before any real deployment.
 2. **In-memory single-instance rate limiter**: Resets on server restart and does not share counters across horizontally scaled replicas (use Redis/edge rate limiting at multi-node scale).
 3. **`zod` v3 -> v4 upgrade deferred**: Tracked via `GHSA-mrhx-c7xc-m3w5`; currently mitigated by strict pre-Zod size/depth/node bounds.
-4. **No live production header/CSP scan yet**: Pending Render deployment; verify headers and browser console against the live HTTPS URL once deployed.
+4. **Live production HTTPS header/CSP scan verified**: Verified on `https://collabdocs-cdcj.onrender.com` (`2027-01-01`): `CSP`, `HSTS`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `CORP`, and `Cache-Control: no-store` all active with `0` CSP violations.
 5. **User enumeration in demo sharing error message**: Helpful for reviewing seeded demo accounts; remove email listing before production use.
 6. **Inline styles in CSP**: `style-src 'self' 'unsafe-inline'` is required by TipTap/Radix inline layout styles; `script-src` remains strictly `'self'`.

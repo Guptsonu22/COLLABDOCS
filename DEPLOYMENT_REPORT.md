@@ -2,8 +2,9 @@
 
 - **Date**: 2027-01-01
 - **Repository**: `https://github.com/Guptsonu22/COLLABDOCS.git` (branch: `main`)
-- **Live Render URL**: **NOT DEPLOYED YET** (`[ADD_VERIFIED_RENDER_URL_AFTER_DEPLOYING]`)
-- **Overall Status**: **READY TO PUSH & DEPLOY** (pending your approval to commit/push and Render Blueprint setup)
+- **Live Render URL**: **https://collabdocs-cdcj.onrender.com**
+- **Render Service**: `collabdocs` (`Free` plan, Node `26.15.1`, deployed commit `6315e49` on `main`, `2027-01-01 14:22:21 GMT+5:30`, build duration `31.8s`)
+- **Overall Status**: **LIVE & VERIFIED** (Free-tier ephemeral SQLite noted honestly below; `render.yaml` targets Starter + `/var/data` disk for persistent storage)
 
 ## Pre-Deployment Checklist (Verified Locally)
 
@@ -92,16 +93,18 @@ services:
 4. **Dependency advisories (`npm audit`)**: Installed `zod` is `3.25.76` (latest stable 3.x; no patched 3.x exists). `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`, production high) is mitigated via pre-Zod bounds checks on writes and imports; dev-only `vitest`/`@vitest/mocker`/`tinypool` advisories are not shipped to production. Breaking major upgrades deferred.
 5. **Single-instance SQLite & rate limiter**: Safe for one Starter instance; do not horizontally scale replicas while using local SQLite and in-memory rate limits.
 
-## Post-Deployment Live Verification Checklist (PENDING)
+## Post-Deployment Live Verification Checklist (VERIFIED LIVE)
 
-Run these against the real Render URL once deployed and update the table below with actual results:
+Executed against **`https://collabdocs-cdcj.onrender.com`** on `2027-01-01` (live DB returned cleanly to the 4 seeded demo docs afterward):
 
 | Check | Status | Notes / Evidence |
 | --- | --- | --- |
-| Homepage loads over HTTPS (0 console/CSP errors) | **PENDING** | Awaiting Render deploy |
-| `GET /api/health` returns `200` with `database: "connected"` | **PENDING** | Awaiting Render deploy |
-| Create and edit document (debounced save `200`) | **PENDING** | Awaiting Render deploy |
-| Browser refresh preserves content & `/docs/:id` route | **PENDING** | Awaiting Render deploy |
-| `.txt` and `.md` file upload works | **PENDING** | Awaiting Render deploy |
-| Share permissions work (`viewer` read-only vs `editor` edit) | **PENDING** | Awaiting Render deploy |
-| Database persistence survives Render restart/redeploy | **PENDING** | Awaiting Render deploy |
+| Homepage loads over HTTPS (`0` console/CSP errors) | **PASS** | Loaded as `Sonu Kumar (sonu@example.com)`, 3 Owned + 1 Shared; `0` console errors, `0` CSP violations. |
+| `GET /api/health` returns `200` with `database: "connected"` | **PASS** | `{"status":"ok","database":"connected","uptimeSeconds":165,"timestamp":"2027-01-01T08:55:35.194Z"}`. |
+| Production security headers active | **PASS** | Verified `Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `CORP`, `HSTS`, `Cache-Control: no-store`, and `X-Powered-By` stripped. |
+| Create, edit, and format document | **PASS** | Created `"Live Render Smoke"`, typed bold `"Production verified"`, debounced save showed `"Saved"`. |
+| Browser refresh preserves content & `/docs/:id` route | **PASS** | Full reload on `/docs/...` returned `200` and retained title + `<p><strong>Production verified</strong></p>`. |
+| `.md` file upload works | **PASS** | Imported `live-test.md` -> H1 `"Live Render Check"`, bold `"Markdown import"`, italic `"production"`, and bullet list preserved; cleaned up afterward. |
+| Share permissions & negative RBAC checks work | **PASS** | Live UI: `viewer` locked read-only, `editor` enabled editing, revoked user got `"Access restricted"` (`403`), test doc deleted cleanly. Live HTTPS API: `401` missing header, `403` viewer edit, `403` editor delete, `403` spoofed `ownerId`, `415` non-JSON, `404` unknown API route. |
+| Mobile responsiveness (`390x844`) | **PASS** | Dashboard and `Q1 Product Roadmap` had `0` horizontal overflow (`bodyWidth = 375.2px`, header switcher right edge `359.2px <= 390px`, action row single line). |
+| Restart/redeploy persistence (Free tier) | **NOT PERSISTENT (Expected)** | Live service runs on Render Free tier (`DATABASE_PATH` resolves to `/opt/render/project/src/data/collabdocs.sqlite`, ephemeral filesystem). Data resets on Free-tier spin-down/redeploy. Local restart persistence is verified; production durable persistence requires upgrading to Render Starter (`plan: starter`) with `/var/data` disk per `render.yaml`. |
