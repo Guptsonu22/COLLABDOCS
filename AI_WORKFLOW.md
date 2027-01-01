@@ -47,9 +47,9 @@ Development was driven through focused, phase-gated prompts rather than one gian
 ## How Correctness Was Verified
 
 - **Type checking**: `npm run typecheck` passed with `0` errors on both client and server TypeScript configs.
-- **Automated testing**: `npm test` executed `5` test files (`32/32` tests passing) with isolated temporary SQLite databases, including closing and reopening DB files to prove disk persistence, optimistic concurrency (`409 VERSION_CONFLICT`), `415 UNSUPPORTED_MEDIA_TYPE`, Unicode/emoji, and `/api/health` `503`.
-- **Production build**: `npm run build` compiled `dist/` (`index-*.js` `448.64 kB`, lazy `DocumentEditor-*.js` `342.36 kB`, zero Vite warnings) and `dist-server/`.
-- **Live browser QA**: Verified compiled production builds end to end across `390x844`, `768x1024`, `1024x768`, and `1440x900` viewports, checking dashboard sections, search, TipTap editing & reload persistence, account switching, viewer lock, `.md` upload, sharing grant/update/validation/Escape close, delete confirmation, `404`/`403` cards, CSP headers (`0` violations), console errors (`0`), lazy chunk loading, and real server-outage save recovery.
+- **Automated testing**: `npm test` executed `5` test files (`34/34` tests passing) with isolated temporary SQLite databases, including closing and reopening DB files to prove disk persistence, optimistic concurrency (`409 VERSION_CONFLICT`), `415 UNSUPPORTED_MEDIA_TYPE`, node-bomb `.md` import `400`, dedicated `PATCH` `429` limiter, Unicode/emoji, and `/api/health` `503`.
+- **Production build**: `npm run build` compiled `dist/` (`index-*.js` `448.64 kB`, lazy `DocumentEditor-*.js` `342.74 kB`, zero Vite warnings) and `dist-server/`.
+- **Live browser QA**: Verified compiled production builds end to end across `390x844`, `768x1024`, `1024x768`, and `1440x900` viewports, checking dashboard sections, search, TipTap editing & reload persistence, account switching, viewer lock, `.md` upload, sharing grant/update/validation/Escape close, delete confirmation, `404`/`403` cards, CSP headers (`0` violations), console errors (`0`), lazy chunk loading, deterministic mid-flight autosave race (`2200ms` delay proxy), `500` no-retry-loop check, real `409 VERSION_CONFLICT` recovery, and full E2E user journey.
 - **Git & secret inspection**: Verified `git ls-files`, `git status --ignored -s`, `git grep` secret scan, and server `console.*` log statements.
 
 ## What I Personally Decided and Learned

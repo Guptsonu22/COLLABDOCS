@@ -66,7 +66,7 @@ Shared contracts between frontend and backend live in `shared/types.ts`.
 
 ## API Design
 
-All `/api/documents` endpoints require `X-Demo-User-Id` or `X-Demo-User-Email`. General `/api` traffic is capped at `180/min` per IP; create/import/delete/share/revoke routes are capped at `30/min` per IP.
+All `/api/documents` endpoints require `X-Demo-User-Id` or `X-Demo-User-Email`. General `/api` traffic is capped at `180/min` per IP; `PATCH /api/documents/:id` is capped at `90/min` per IP; create/import/delete/share/revoke routes are capped at `30/min` per IP.
 
 | Method & Endpoint | Access | Notes |
 | --- | --- | --- |

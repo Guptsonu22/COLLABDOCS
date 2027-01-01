@@ -35,9 +35,9 @@ Starter documents seeded on a fresh SQLite database:
 ## Verified Status Summary
 
 - **Typecheck**: `npm run typecheck` passed (`0` errors, client + server).
-- **Automated Tests**: `npm test` passed (`5/5` files, `32/32` tests across `tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
-- **Production Build**: `npm run build` passed (`index-*.js` `448.64 kB` / `141.55 kB` gzipped + lazy `DocumentEditor-*.js` `342.36 kB` / `104.19 kB` gzipped + `dist-server/`; zero chunk warnings).
-- **Local Production QA**: Verified compiled builds end to end across `390x844` mobile, `768x1024` tablet, `1024x768` laptop, and `1440x900` desktop viewports with `0` console errors, `0` CSP violations, lazy-chunk loading, optimistic-concurrency sequential saves, and live outage-recovery testing (`ERR_CONNECTION_REFUSED` -> `Retry save` -> restart -> full reload persistence).
+- **Automated Tests**: `npm test` passed (`5/5` files, `34/34` tests across `tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
+- **Production Build**: `npm run build` passed (`index-*.js` `448.64 kB` / `141.55 kB` gzipped + lazy `DocumentEditor-*.js` `342.74 kB` / `104.30 kB` gzipped + `dist-server/`; zero chunk warnings).
+- **Local Production QA**: Verified compiled builds end to end across `390x844` mobile, `768x1024` tablet, `1024x768` laptop, and `1440x900` desktop viewports with `0` console errors, `0` CSP violations, lazy-chunk loading, deterministic autosave race & `500` no-retry-loop checks, real `409 VERSION_CONFLICT` recovery, full E2E user journey, and live outage-recovery testing (`ERR_CONNECTION_REFUSED` -> `Retry save` -> restart -> reload persistence).
 
 ## Exact Repository Files Included
 

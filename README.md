@@ -10,7 +10,7 @@ CollabDocs is a lightweight collaborative document workspace built for the Ajaia
 - **Resilient saving & outage recovery**: Debounced auto-save (900 ms) plus manual save, visible status indicators (`Saved`, `Unsaved changes`, `Saving...`, `Save failed. Retry`), hydration guard preventing spurious saves on load, optimistic concurrency (`expectedUpdatedAt` -> `409 VERSION_CONFLICT` + `Reload latest` banner), edit retention in memory on failure, `beforeunload` warning, and a `Stay and retry` / `Discard and leave` dialog on navigation or account switch.
 - **File upload and import**: Import local `.txt` and `.md` files (UTF-8, max 1 MB by default) directly into new editable TipTap documents with extension, MIME type, size, empty/whitespace, filename-traversal, null-byte, binary magic-header (`%PDF-`, ELF, ZIP/DOCX), control-character, and strict UTF-8 validation.
 - **Sharing and role-based access control**: Owner, editor, and viewer roles enforced server-side on every `/api/documents` endpoint and mirrored in the UI with role icons, read-only banner, disabled toolbar, and collaborator management (`Can view` / `Can edit` / remove access).
-- **Security hardening**: Defensive HTTP headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `CORP`, production `HSTS`, `Cache-Control: no-store` on `/api/*`), strict allowlist CORS (`ALLOWED_ORIGINS`), `415 UNSUPPORTED_MEDIA_TYPE` on non-JSON mutation payloads, bounded in-memory rate limiting (`180/min` general `/api`, `30/min` mutations/uploads), iterative TipTap JSON depth/node/size bounds before Zod parsing, `.strict()` schemas, and safe error responses without stack traces.
+- **Security hardening**: Defensive HTTP headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `CORP`, production `HSTS`, `Cache-Control: no-store` on `/api/*`), strict allowlist CORS (`ALLOWED_ORIGINS`), `415 UNSUPPORTED_MEDIA_TYPE` on non-JSON mutation payloads, bounded in-memory rate limiting (`180/min` general `/api`, `90/min` `PATCH`, `30/min` create/import/delete/share mutations), iterative TipTap JSON depth/node/size bounds on both writes and imports before Zod parsing, `.strict()` schemas, and safe error responses without stack traces.
 - **Responsive & accessible UI**: Verified across `390x844` mobile, `768x1024` tablet, `1024x768` laptop, and `1440x900` desktop viewports with lazy-loaded editor code splitting, a skip-to-main-content link, Radix UI accessible primitives, visible focus indicators, and dismissible notifications.
 
 ## Technology Stack
@@ -87,8 +87,8 @@ npm run test:watch
 
 Verified locally:
 - `npm run typecheck`: `0` errors on both `tsconfig.json` and `tsconfig.server.json`.
-- `npm test`: `5/5` test files passed, `32/32` tests passed (`tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
-- `npm run build`: succeeded cleanly with zero Vite chunk warnings (`index-*.js` is `448.64 kB` / `141.55 kB` gzipped; lazy `DocumentEditor-*.js` is `342.36 kB` / `104.19 kB` gzipped).
+- `npm test`: `5/5` test files passed, `34/34` tests passed (`tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
+- `npm run build`: succeeded cleanly with zero Vite chunk warnings (`index-*.js` is `448.64 kB` / `141.55 kB` gzipped; lazy `DocumentEditor-*.js` is `342.74 kB` / `104.30 kB` gzipped).
 
 ## Supported File Upload Formats
 
