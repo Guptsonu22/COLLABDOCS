@@ -1,37 +1,59 @@
 # AI-Native Workflow Note
 
-## AI Tools Used
+## AI Tools Actually Used
 
-- **Antigravity (Gemini Helium)** as the primary agentic coding assistant inside the local workspace for scaffolding, full-stack implementation, test authoring, live browser QA delegation, and documentation drafts.
-- **Built-in Browser QA Subagent** for automated click-through verification against the compiled production server (`http://localhost:3001`) at desktop (`1280x800`) and mobile (`390x844`) viewports.
+- **Antigravity (Gemini Helium)** as the primary agentic coding assistant inside the local workspace for codebase inspection, implementation, security hardening, test generation, build execution, and documentation updates.
+- **Built-in Browser QA Subagent** for automated click-through verification against compiled local production builds (`http://localhost:3001`, `3096`, `3097`, `3098`) across desktop (`1280x800`), tablet (`768x1024`), and mobile (`390x844`) viewports.
 
-## Where AI Materially Sped Up the Work
+## How AI Assisted Development
 
-1. **Rapid full-stack vertical slice**: Scaffolding Vite + React 19 + Tailwind CSS v4 + TipTap + Express 4 + `better-sqlite3` + Zod + Vitest in one coherent project structure with strict TypeScript configs for both client and server.
-2. **Backend validation and test matrix**: Quickly generating thorough Supertest integration tests against isolated temporary SQLite databases, including closing and reopening the database file to verify disk persistence rather than in-memory state.
-3. **Structured Markdown-to-JSON conversion**: Writing the constrained `.txt` and `.md` parser converting headings, bold, italic, `<u>` underline tags, bullet lists, and ordered lists straight into TipTap ProseMirror JSON nodes.
-4. **Live UI regression detection**: Delegating a systematic click-through pass to catch subtle browser rendering issues (native `<select>` rendering quirks, duplicate search clear button, and mobile viewport overflow) before wrapping up.
+1. **Full-stack vertical slice scaffolding**: Built the React 19 + Vite + Tailwind CSS v4 + TipTap v2 frontend alongside the Express 4 + `better-sqlite3` + Zod backend in one coherent TypeScript codebase.
+2. **Iterative hardening & targeted audits**: Conducted structured passes covering deployment readiness (`render.yaml`, shutdown, health check), application security (headers, CORS, rate limits, TipTap JSON bounds, upload binary/traversal checks), UX/accessibility (live toolbar tracking, roving arrow-key focus, leave guard, skip link), and regression testing.
+3. **Automated test authoring**: Wrote isolated temp-SQLite integration tests (`tests/api.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`) plus unit tests (`tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`).
+4. **Live browser QA execution**: Delegated systematic end-to-end flows including real outage-recovery testing (`ERR_CONNECTION_REFUSED` -> `Retry save` -> restart -> full reload persistence) and multi-viewport overflow checks.
 
-## AI-Generated Output Changed, Caught, or Rejected
+## Important Prompts and Workflows
 
-Reviewing code, dependency warnings, and rendered screenshots caught several concrete issues that were fixed immediately:
+Development was driven through focused, phase-gated prompts rather than one giant generation:
+1. **Build prompt**: Scoped CollabDocs around P0/P1 priorities (TipTap editor, SQLite persistence, sharing roles, `.txt`/`.md` upload, tests, Render config, docs).
+2. **Phase 5 deployment audit prompt**: Inspected `render.yaml`, `package.json`, `server/db.ts`, `server/app.ts`, Git state, and secret exposure, stopping before pushing to GitHub for approval.
+3. **Security audit prompt**: Audited auth headers, authorization/IDOR, API validation, rate limits, headers/CORS, upload handling, SQLite config, and frontend XSS sinks, adding `tests/security.test.ts` and `SECURITY_AUDIT.md`.
+4. **UX & accessibility polish prompt**: Improved toolbar reactivity, keyboard navigation, unsaved-changes guards, card metadata, sharing clarity, error recovery, and mobile/tablet/desktop layouts.
+5. **QA regression prompt**: Added missing edge-case tests (`tests/regression.test.ts`, `tests/frontendUtils.test.ts`), ran live outage recovery, fixed the `/` shortcut bug, and wrote `TEST_REPORT.md`.
+6. **Render readiness & final docs prompts**: Verified shutdown/health/CORS/env/logs (`DEPLOYMENT_REPORT.md`) and consolidated accurate assessment docs without inventing metrics or live URLs.
 
-1. **Upgraded deprecated `multer` 1.x to `multer` 2.x**: The initial `package.json` specified `multer@^1.4.5-lts.2`, which raised an npm deprecation and vulnerability warning during install. Upgraded to `multer@^2.0.2` before verification.
-2. **Aligned `@types/express` with Express 4**: The initial draft mixed `express@^4.21.2` with `@types/express@^5.0.0`, which can introduce subtle middleware type mismatches. Pinned `@types/express@^4.17.21` to match runtime behavior.
-3. **Fixed relative import path in `server/services/contentUtils.ts`**: Caught and corrected `../shared/types.js` to `../../shared/types.js` for NodeNext server compilation.
-4. **Replaced native `<select>` controls after live screenshot inspection**: Although native `<select>` elements looked fine in JSX, live browser screenshots revealed double dropdown chevrons, misaligned text baselines, and a `234px` header switcher overflowing a `390px` mobile screen. Replaced them with accessible Radix `DropdownMenu` (account switcher) and Radix `Select` (sharing permission controls).
-5. **Removed duplicate browser-native search clear `X`**: Added CSS rules hiding `::-webkit-search-cancel-button` so only the custom accessible clear button renders inside the search field.
-6. **Fixed TipTap `Normal text` toolbar highlight inside lists**: Live screenshots showed both `Text` and `Bullet list` highlighted when the cursor sat inside a list item paragraph. Updated the active check to exclude `bulletList` and `orderedList` parents.
-7. **Fixed mobile editor wrapping**: Tightened padding/wrapping in `DocumentEditor.tsx` and made the `Save` button label collapse gracefully below `440px` so the trash icon no longer wraps onto an orphan row on narrow phones.
-8. **Avoided unsafe raw HTML parsing and SQL JSON `LIKE` false positives**: Rejected `innerHTML` / raw HTML Markdown conversion in favor of pure ProseMirror JSON nodes, and replaced SQL `LIKE` on `content_json` with extracted plain-text search so queries like `"bulletList"` never falsely match structural JSON keys.
-9. **Kept scope disciplined**: Deliberately skipped complex extras (real-time WebSockets/CRDTs, `.docx` binary parsing, full auth/OAuth, commenting) so P0/P1 requirements shipped cleanly and verified.
+## Generated Code Reviewed, Caught, or Modified
 
-## Verification Discipline
+1. **Upgraded deprecated `multer` 1.x to `multer@^2.0.2`**: Removed install-time deprecation/vulnerability warning.
+2. **Aligned `@types/express` to `^4.17.21`**: Matched `express@^4.21.2` instead of mixing v5 types.
+3. **Fixed relative import path in `server/services/contentUtils.ts`**: Corrected `../shared/types.js` to `../../shared/types.js` for NodeNext compilation.
+4. **Fixed Render build command in `render.yaml` and `README.md`**: Changed `npm ci && npm run build` to `npm ci --include=dev && npm run build` because `NODE_ENV=production` otherwise omits `vite` and `typescript` during build.
+5. **Replaced native `<select>` controls after inspecting screenshots**: High-res screenshots exposed double dropdown chevrons, misaligned text baselines, and mobile header overflow (`401px` on a `390px` screen). Replaced with Radix `DropdownMenu` (account switcher) and Radix `Select` (permission pickers).
+6. **Fixed TipTap `Normal text` toolbar highlight inside list items & live cursor reactivity**: Excluded `bulletList`/`orderedList` parents and added `selectionTick` tracking on `onSelectionUpdate`/`onTransaction`.
+7. **Fixed `orderedList` strict schema regression caught in live CSP check**: TipTap StarterKit v2 emits `attrs: { start: 1, type: null }`; added `type: z.enum(['1', 'a', 'A', 'i', 'I']).nullable().optional()` in `server/schemas.ts` and a regression test in `tests/security.test.ts`.
+8. **Fixed `/` search shortcut leaking literal `"/"` into the input**: Caught in live QA even after `setTimeout(..., 0)`. Moved focus to `keyup` (keeping `preventDefault()` on `keydown`) and re-verified `inputValue() === ""`.
+9. **Fixed nested `role="button"` in `UploadDialog.tsx`**: Removed outer `role="button"` wrapper so the semantic `Browse files` button stays the single keyboard control inside the dropzone.
+10. **Fixed mobile `390px` editor action-bar wrapping**: Collapsed the `Save` label below `440px` so `[Saved] [Save] [Export] [Share] [Trash]` fit neatly on one row (`339.88px <= 390px`).
+11. **Updated path-traversal security test for Multer v2 (`busboy`) behavior**: Multer strips POSIX path prefixes before the handler runs; tested both `validateUploadedFile` directly (`INVALID_FILENAME`) and HTTP imported titles (no `..`, `/`, or `\`).
 
-Every claim in this submission was verified locally against real execution:
+## Suggestions Rejected and Why
 
-- **Type checking**: `npm run typecheck` passed cleanly on both `tsconfig.json` and `tsconfig.server.json`.
-- **Automated tests**: `npm test` executed Vitest (`tests/fileImport.test.ts` and `tests/api.test.ts`), passing `9/9` tests across two files using isolated temporary SQLite databases (reopening the file on disk to prove persistence).
-- **Production build**: `npm run build` compiled both the Vite frontend bundle (`dist/`) and the NodeNext Express server (`dist-server/`).
-- **Live end-to-end browser QA**: Verified the production server (`http://localhost:3001`) across dashboard loading, demo user switching, search filtering and empty states, rich-text editing and full-page reload persistence, viewer read-only enforcement, `.md` file upload, sharing grant/update/Escape close, delete confirmation, zero console errors, and `390x844` mobile layout bounds.
-- **No fabricated artifacts**: Deployment URLs, video walkthrough links, and any unverified external steps are explicitly marked as placeholders in `SUBMISSION.md`.
+- **Force-upgrading `zod` from v3 to v4 (`npm audit fix --force`)**: Rejected during audit/release prep to avoid introducing a breaking major dependency change without a dedicated migration branch. Mitigated on CollabDocs inputs with `express.json({ limit: '2mb' })`, iterative pre-Zod depth/node/size bounds, and `.strict()` schemas.
+- **Raw HTML Markdown rendering (`innerHTML` / `dangerouslySetInnerHTML`)**: Rejected to prevent XSS; Markdown converts strictly into TipTap JSON nodes/marks.
+- **SQL `LIKE` search directly against `content_json`**: Rejected because queries like `"bulletList"` would falsely match serialized JSON keys.
+- **Real-time WebSockets/CRDTs, `.docx`/`.pdf` parsing, full auth/OAuth, comments, and GitHub push without approval**: Deliberately cut to respect the assessment scope and keep core flows reliable and verifiable.
+- **Hardcoding a fake Render URL or claiming unexecuted live checks passed**: Explicitly avoided; all unverified external steps remain marked `PENDING` or placeholder.
+
+## How Correctness Was Verified
+
+- **Type checking**: `npm run typecheck` passed with `0` errors on both client and server TypeScript configs.
+- **Automated testing**: `npm test` executed `5` test files (`28/28` tests passing) with isolated temporary SQLite databases, including closing and reopening DB files to prove disk persistence across restarts.
+- **Production build**: `npm run build` compiled both `dist/` and `dist-server/`.
+- **Live browser QA**: Verified compiled production builds end to end across `390x844`, `768x1024`, and `1280x800` viewports, checking dashboard sections, search, TipTap editing & reload persistence, account switching, viewer lock, `.md` upload, sharing grant/update/validation/Escape close, delete confirmation, `404`/`403` cards, CSP headers (`0` violations), console errors (`0`), and real server-outage save recovery.
+- **Git & secret inspection**: Verified `git ls-files`, `git status --ignored -s`, `git grep` secret scan, and server `console.*` log statements.
+
+## What I Personally Decided and Learned
+
+- **Prioritization beats feature count**: Keeping the stack simple (single Express service, TipTap JSON, SQLite, transparent demo auth) created time for real security hardening, outage recovery, accessibility polish, and 28 meaningful tests.
+- **Never trust green unit tests alone**: Running live browser QA with actual screenshots caught defects that TypeScript and unit tests missed: native `<select>` double arrows, `orderedList` `attrs.type` failing `.strict()` validation, mobile header overflow, and `/` leaking into the search input on `keydown`.
+- **Keep AI output under explicit gates**: Breaking work into focused phases (build, deploy audit, security audit, UX polish, QA regression, docs) and inspecting real diffs, dependency advisories, and git state prevented blind commits, premature pushes, and overstated claims.

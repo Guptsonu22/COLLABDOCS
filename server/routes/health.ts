@@ -11,6 +11,7 @@ export function createHealthRouter(db: AppDatabase): Router {
       res.status(200).json({
         status: 'ok',
         database: 'connected',
+        uptimeSeconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),
       });
     } catch {

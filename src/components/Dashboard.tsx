@@ -81,7 +81,10 @@ export function Dashboard({
   const totalMatches = owned.length + shared.length;
 
   // Press '/' outside form inputs to jump straight to document search.
+  // Focus on keyup so synthetic/browser text insertion never leaks '/' into the input.
   React.useEffect(() => {
+    let pendingSlashFocus = false;
+
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
@@ -90,11 +93,22 @@ export function Dashboard({
         return;
       }
       event.preventDefault();
-      // Defer focus to the next macrotask so browsers never insert the "/" character into the search box.
-      window.setTimeout(() => searchInputRef.current?.focus(), 0);
+      pendingSlashFocus = true;
     }
+
+    function handleKeyUp(event: KeyboardEvent) {
+      if (event.key === '/' && pendingSlashFocus) {
+        pendingSlashFocus = false;
+        searchInputRef.current?.focus();
+      }
+    }
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
   }, []);
 
   return (

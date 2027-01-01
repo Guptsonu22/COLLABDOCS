@@ -1,30 +1,47 @@
 # CollabDocs Assessment Submission
 
+- **Product Name**: CollabDocs (Shared Document Workspace)
 - **Candidate**: Sonu Kumar (`sonugupta411093@gmail.com`)
 - **Role**: AI-Native Full Stack Product Engineer (Ajaia LLC)
-- **Live Product URL**: `[ADD_RENDER_LIVE_URL_AFTER_DEPLOYING]` (configured via [`render.yaml`](./render.yaml), not yet deployed from this local session)
-- **Walkthrough Video URL**: `[ADD_LOOM_OR_YOUTUBE_LINK_HERE]`
+- **Live Deployment URL**: `[ADD_VERIFIED_RENDER_URL_AFTER_DEPLOYING]` (configured via [`render.yaml`](./render.yaml); not yet deployed or verified live from this local session)
+- **GitHub URL**: https://github.com/Guptsonu22/COLLABDOCS
+- **Google Drive URL**: `[ADD_GOOGLE_DRIVE_FOLDER_URL]`
+- **Walkthrough Video URL**: `[ADD_LOOM_OR_YOUTUBE_VIDEO_URL]`
 
-> Before submitting to Google Drive, deploy to Render using the steps in [`README.md`](./README.md), verify `https://<your-service>.onrender.com/api/health`, record your 3 to 5 minute walkthrough video, replace the two placeholders above, and add a `walkthrough_url.txt` file containing the public video link.
+## Documentation & Reports
 
-## Seeded Demo Accounts (Mock Authentication)
+- **Setup & Usage**: [`README.md`](./README.md)
+- **Architecture Documentation**: [`ARCHITECTURE.md`](./ARCHITECTURE.md)
+- **AI Workflow Documentation**: [`AI_WORKFLOW.md`](./AI_WORKFLOW.md)
+- **Security Audit**: [`SECURITY_AUDIT.md`](./SECURITY_AUDIT.md)
+- **Test Report**: [`TEST_REPORT.md`](./TEST_REPORT.md)
+- **Deployment Readiness Report**: [`DEPLOYMENT_REPORT.md`](./DEPLOYMENT_REPORT.md)
+
+## Demo Accounts (Mock Authentication)
 
 | Name | Email | User ID |
 | --- | --- | --- |
 | Sonu Kumar | `sonu@example.com` | `user-sonu` |
 | Rahul Sharma | `rahul@example.com` | `user-rahul` |
 
-Use the account switcher in the top header to switch between users. This is transparent mock authentication via `X-Demo-User-Id` for assessment review, not production identity security.
+Switch accounts using the dropdown in the top header. This sends `X-Demo-User-Id` for transparent assessment review and does **not** provide production authentication security.
 
 Starter documents seeded on a fresh SQLite database:
-- **Q1 Product Roadmap** (owned by Sonu, shared with Rahul as `editor`)
-- **Editorial Typography & Spacing Guidelines** (owned by Sonu, shared with Rahul as `viewer`)
-- **API Review Checklist** (owned by Rahul, shared with Sonu as `viewer`)
-- **Weekly Sync Draft** (owned by Sonu, private)
+- **Q1 Product Roadmap**: Owned by Sonu, shared with Rahul as `editor`.
+- **Editorial Typography & Spacing Guidelines**: Owned by Sonu, shared with Rahul as `viewer`.
+- **API Review Checklist**: Owned by Rahul, shared with Sonu as `viewer`.
+- **Weekly Sync Draft**: Owned by Sonu (private).
 
-## Exact Files Included
+## Verified Status Summary
 
-### Root & Configuration
+- **Typecheck**: `npm run typecheck` passed (`0` errors, client + server).
+- **Automated Tests**: `npm test` passed (`5/5` files, `28/28` tests across `tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
+- **Production Build**: `npm run build` passed (`dist/` `788.58 kB` JS / `244.74 kB` gzipped + `dist-server/`).
+- **Local Production QA**: Verified compiled builds end to end across `390x844` mobile, `768x1024` tablet, and `1280x800` desktop viewports with `0` console errors, `0` CSP violations, and live outage-recovery testing (`ERR_CONNECTION_REFUSED` -> `Retry save` -> restart -> full reload persistence).
+
+## Exact Repository Files Included
+
+### Root & Config
 - `.env.example`
 - `.gitignore`
 - `index.html`
@@ -37,10 +54,13 @@ Starter documents seeded on a fresh SQLite database:
 - `vitest.config.ts`
 - `public/favicon.svg`
 
-### Documentation Deliverables
+### Documentation & Reports
 - `README.md`
 - `ARCHITECTURE.md`
 - `AI_WORKFLOW.md`
+- `SECURITY_AUDIT.md`
+- `TEST_REPORT.md`
+- `DEPLOYMENT_REPORT.md`
 - `SUBMISSION.md`
 
 ### Shared Types
@@ -54,6 +74,8 @@ Starter documents seeded on a fresh SQLite database:
 - `server/schemas.ts`
 - `server/middleware/auth.ts`
 - `server/middleware/errors.ts`
+- `server/middleware/rateLimit.ts`
+- `server/middleware/security.ts`
 - `server/routes/documents.ts`
 - `server/routes/health.ts`
 - `server/routes/users.ts`
@@ -84,32 +106,23 @@ Starter documents seeded on a fresh SQLite database:
 ### Automated Tests (`tests/`)
 - `tests/api.test.ts`
 - `tests/fileImport.test.ts`
+- `tests/frontendUtils.test.ts`
+- `tests/regression.test.ts`
+- `tests/security.test.ts`
 
-*(Generated runtime artifacts `node_modules/`, `dist/`, `dist-server/`, and `data/` are excluded by `.gitignore` and recreated by `npm install && npm run build && npm start`.)*
+*(Generated folders `node_modules/`, `dist/`, `dist-server/`, and `data/` are excluded via `.gitignore`.)*
 
-## What Is Working (Verified Locally)
+## Incomplete Items & Remaining Manual Steps
 
-- **Document creation, rename, edit, delete**: Full CRUD persisted in SQLite (`better-sqlite3`), with deep-linked `/docs/:id` URLs that survive browser refreshes.
-- **Rich-text editing (TipTap)**: Normal text, H1, H2, bold, italic, underline, bullet lists, numbered lists, undo/redo, live word count, and client-side Markdown export (`.md`).
-- **Debounced auto-save & error resilience**: 900 ms debounce + manual `Save` / `Ctrl+S` (`Cmd+S`), live status indicators, hydration guard preventing false saves on open, and retryable error retention.
-- **File upload & import**: `.txt` and `.md` UTF-8 files (max 1 MB) parsed safely into editable TipTap JSON with validation rejecting unsupported extensions, empty files, null-byte binaries, invalid UTF-8, and oversized payloads.
-- **Sharing & access control**: Owner, editor, and viewer permissions enforced in Express (`403` for viewer edits, deletes, share management, and ownership tampering) and reflected in the UI (read-only lock banner, disabled toolbar, read-only title).
-- **Dashboard & search**: Distinct **Owned documents** and **Shared with me** sections, plain-text search (no JSON structural key false matches), loading skeletons, empty states, and retryable errors.
-- **Responsive layout**: Verified desktop (`1280x800`) and mobile (`390x844`) views with accessible Radix dropdown/select/dialog controls (Escape closes nested dropdowns and dialogs cleanly).
-- **Automated tests**: `npm test` passed `9/9` tests across `tests/api.test.ts` and `tests/fileImport.test.ts` (including disk persistence across reopening the SQLite file).
-
-## What Is Incomplete / Intentionally Deprioritized
-
-- **Production authentication**: Demo account switcher (`X-Demo-User-Id`) is intentionally transparent mock auth for assessment review.
-- **Live Render deployment & walkthrough video**: Configuration (`render.yaml`, persistent disk instructions, `/api/health`) is ready; deploying to Render and recording the walkthrough video remain manual candidate steps.
-- **Real-time collaborative editing**: No WebSocket/CRDT presence or live multi-cursor syncing; simultaneous saves use last-write-wins.
-- **`.docx` / `.pdf` import & inline comments / version history**: Deferred to keep the core slice focused and maintainable.
-- **Single-file JS bundle warning**: Vite reported the main client bundle exceeds 500 kB minified (`~242 kB` gzipped) because TipTap/ProseMirror is loaded eagerly. Code-splitting `DocumentEditor` via `React.lazy` is a clean next optimization.
+1. **Commit & push remaining uncommitted files** (`server/index.ts`, `server/routes/health.ts`, `src/components/Dashboard.tsx`, `tests/regression.test.ts`, `tests/frontendUtils.test.ts`, `TEST_REPORT.md`, `DEPLOYMENT_REPORT.md`, and updated docs) to `origin/main`.
+2. **Deploy to Render** via [`render.yaml`](./render.yaml) (Blueprint, `starter` plan with `/var/data` disk) and run the 7 live checks in [`DEPLOYMENT_REPORT.md`](./DEPLOYMENT_REPORT.md).
+3. **Record a 3 to 5 minute walkthrough video** (Loom or unlisted YouTube), save the link in `walkthrough_url.txt`, and update the URL placeholders above.
+4. **Upload the submission package** (excluding `node_modules/` and `data/`) to Google Drive and update the Google Drive URL placeholder above.
 
 ## What I Would Build Next (With Another 2 to 4 Hours)
 
-1. **Real authentication & user invites**: Replace mock headers with session-based auth (email/password or magic link) and allow creating accounts or inviting emails before signup.
-2. **Version history & conflict detection**: Add an append-only `document_revisions` snapshot table and `expectedUpdatedAt` optimistic concurrency check so two editors cannot silently overwrite each other.
-3. **Full-text search with SQLite FTS5**: Move plain-text search indexing into SQLite FTS5 for scalable search across thousands of documents.
-4. **Bundle splitting & frontend component tests**: Lazy-load `DocumentEditor` to shrink the initial dashboard payload and add Playwright E2E specs in CI.
-5. **Comments / review suggestions**: Add document-level threaded comments so viewers can leave feedback without edit access.
+1. Replace transparent mock auth with real user accounts, signed `HttpOnly` `Secure` cookies, and CSRF protection.
+2. Add document version history (`document_revisions`) and optimistic concurrency (`expectedUpdatedAt`) to prevent simultaneous overwrite conflicts.
+3. Move document search to SQLite FTS5 for scalable full-text indexing.
+4. Code-split `DocumentEditor` with `React.lazy` to reduce the initial client bundle size warning, and add Playwright E2E specs in CI.
+5. Migrate `zod` from v3 to v4 in a dedicated branch to clear `GHSA-mrhx-c7xc-m3w5`.

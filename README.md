@@ -1,64 +1,40 @@
 # CollabDocs
 
-CollabDocs is a lightweight collaborative document workspace built for the Ajaia Full Stack Product Engineer assessment. It focuses on a reliable end-to-end writing, file-import, persistence, and sharing workflow without unnecessary infrastructure or paid dependencies.
+CollabDocs is a lightweight collaborative document workspace built for the Ajaia AI-Native Full Stack Product Engineer assessment. It delivers a focused end-to-end writing, rich-text formatting, file-import, SQLite persistence, sharing, security-hardening, and deployment-ready full-stack slice without paid services or unnecessary infrastructure.
 
 ## Features
 
-- **Document creation and management**: Create, rename, open, search, delete, and organize documents from a clean dashboard.
-- **Rich-text editing (TipTap)**: Paragraph text, Heading 1, Heading 2, bold, italic, underline, bullet lists, numbered lists, undo/redo, live word count, and client-side Markdown export (`.md`).
-- **Resilient saving**: Debounced auto-save (900 ms) plus manual save (`Save` button or `Ctrl+S` / `Cmd+S`), with visible save states (`Saved`, `Unsaved changes`, `Saving...`, and retryable `Save failed`). Local edits stay in the editor buffer if a save request fails.
-- **File upload and import**: Import `.txt` and `.md` files (UTF-8, max 1 MB) directly into new editable TipTap documents with extension, MIME type, size, empty-file, and binary-content validation.
-- **Sharing and permissions**: Owner, editor, and viewer access levels enforced on both the Express backend and the React UI, with clear separation between **Owned documents** and **Shared with me**.
-- **SQLite persistence**: All users, documents (stored as TipTap ProseMirror JSON), and shares persist in SQLite via `better-sqlite3` with foreign keys and cascade deletes enabled.
-- **Transparent demo authentication**: Instant account switcher between seeded demo users for reviewing collaboration and permission rules.
+- **Document creation and management**: Create, rename, open, search, delete (with confirmation), and organize documents across **Owned documents** and **Shared with me** sections.
+- **Rich-text editing (TipTap v2)**: Normal paragraph text, Heading 1, Heading 2, bold, italic, underline, bullet lists, numbered lists, undo/redo, live word count, and client-side Markdown export (`.md`).
+- **Live toolbar & keyboard ergonomics**: Active formatting states update on every click and cursor move via TipTap selection/transaction tracking, right-hand block indicator, WAI-ARIA arrow-key toolbar navigation (`ArrowLeft`/`ArrowRight`/`Home`/`End`), `Enter` in title moves focus to the body, `Ctrl+S` / `Cmd+S` triggers immediate save, `/` focuses dashboard search, and `Escape` closes dialogs or clears search.
+- **Resilient saving & outage recovery**: Debounced auto-save (900 ms) plus manual save, visible status indicators (`Saved`, `Unsaved changes`, `Saving...`, `Save failed. Retry`), hydration guard preventing spurious saves on load, edit retention in memory on failure, `beforeunload` warning, and a `Stay and retry` / `Discard and leave` dialog on navigation or account switch.
+- **File upload and import**: Import local `.txt` and `.md` files (UTF-8, max 1 MB by default) directly into new editable TipTap documents with extension, MIME type, size, empty/whitespace, filename-traversal, null-byte, binary magic-header (`%PDF-`, ELF, ZIP/DOCX), control-character, and strict UTF-8 validation.
+- **Sharing and role-based access control**: Owner, editor, and viewer roles enforced server-side on every `/api/documents` endpoint and mirrored in the UI with role icons, read-only banner, disabled toolbar, and collaborator management (`Can view` / `Can edit` / remove access).
+- **Security hardening**: Defensive HTTP headers (`Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `CORP`, production `HSTS`, `Cache-Control: no-store` on `/api/*`), strict allowlist CORS (`ALLOWED_ORIGINS`), bounded in-memory rate limiting (`180/min` general `/api`, `30/min` mutations/uploads), iterative TipTap JSON depth/node/size bounds before Zod parsing, `.strict()` schemas, and safe error responses without stack traces.
+- **Responsive & accessible UI**: Verified across `390x844` mobile, `768x1024` tablet, and `1280x800` desktop viewports with a skip-to-main-content link, Radix UI accessible primitives, visible focus indicators, and dismissible notifications.
 
-## Demo Accounts (Mock Authentication)
+## Technology Stack
 
-> **Important**: CollabDocs uses transparent mock authentication for this assessment. Switching accounts sends an `X-Demo-User-Id` header so reviewers can test sharing and permission flows quickly. This does **not** provide production identity security, password verification, or cryptographic session protection.
+- **Frontend**: React 19, TypeScript, Vite 6, Tailwind CSS v4, TipTap v2 (`@tiptap/react`, `starter-kit`, `underline`, `placeholder`), Radix UI (`Dialog`, `DropdownMenu`, `Select`), Lucide icons.
+- **Backend**: Node.js (`>= 20.0.0`, tested locally on `v24.21.0`), Express 4, TypeScript (`NodeNext`), Zod 3, Multer v2 (`memoryStorage`), `dotenv`.
+- **Database**: SQLite via `better-sqlite3` (`WAL` mode, `PRAGMA foreign_keys = ON`, `busy_timeout = 5000`).
+- **Testing**: Vitest 3 + Supertest 7 with isolated temporary SQLite database files.
+- **Deployment target**: Single Node.js web service on Render configured via [`render.yaml`](./render.yaml) with a persistent disk mounted at `/var/data`.
 
-Seeded accounts:
-
-| Name | Email | User ID |
-| --- | --- | --- |
-| Sonu Kumar | `sonu@example.com` | `user-sonu` |
-| Rahul Sharma | `rahul@example.com` | `user-rahul` |
-
-Starter documents are seeded automatically on first launch against a fresh database:
-
-- **Q1 Product Roadmap**: Owned by Sonu, shared with Rahul as `editor`.
-- **Editorial Typography & Spacing Guidelines**: Owned by Sonu, shared with Rahul as `viewer` (demonstrates read-only lock).
-- **API Review Checklist**: Owned by Rahul, shared with Sonu as `viewer`.
-- **Weekly Sync Draft**: Owned by Sonu (private).
-
-A small `app_meta` sentinel prevents deleted starter documents from reappearing on subsequent restarts.
-
-## Supported Upload Formats
-
-- **Allowed**: `.txt` (plain UTF-8 text) and `.md` (Markdown headings, bold, italic, `<u>` underline tags parsed safely into TipTap JSON marks, bullet lists, and ordered lists).
-- **Maximum file size**: 1 MB (`1048576` bytes, configurable via `MAX_UPLOAD_BYTES`).
-- **Rejected**: Executable files, scripts, PDFs, Office binaries, images, empty/whitespace-only files, non-UTF-8 content, and files containing null bytes.
-
-## Tech Stack
-
-- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, TipTap v2, Radix UI (`Dialog`, `DropdownMenu`, `Select`), Lucide icons.
-- **Backend**: Node.js (>= 20), Express 4, TypeScript, Zod validation, Multer v2 (memory storage).
-- **Database**: SQLite via `better-sqlite3` (WAL mode, foreign keys enabled).
-- **Testing**: Vitest + Supertest with isolated temporary SQLite databases.
-
-## Local Setup
+## Installation
 
 ### Prerequisites
 
-- Node.js 20 or newer (verified locally on Node 24.21.0)
-- npm 10 or newer
+- Node.js 20 or newer (verified locally on `v24.21.0`)
+- npm 10 or newer (verified locally on `11.19.0`)
 
-### Installation
+### Setup
 
 ```bash
 npm install
 ```
 
-Copy `.env.example` to `.env` if you want to customize ports, upload limits, or the SQLite path:
+Optional: copy `.env.example` to `.env` to override defaults:
 
 ```bash
 cp .env.example .env
@@ -70,82 +46,84 @@ On Windows PowerShell:
 Copy-Item .env.example .env
 ```
 
-### Environment Variables
+## Environment Configuration
+
+All variables are documented with placeholders in [`.env.example`](./.env.example).
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `PORT` | `3001` | Port the Express server listens on (Render sets this automatically). |
-| `NODE_ENV` | `development` | Runtime mode (`development`, `production`, or `test`). |
-| `DATABASE_PATH` | `./data/collabdocs.sqlite` | Path to the persistent SQLite database file. Parent directories are created automatically. |
+| `PORT` | `3001` | HTTP port the Express server binds to on `0.0.0.0` (Render injects `PORT` automatically). |
+| `NODE_ENV` | `development` | Runtime mode (`development`, `production`, or `test`). Enables `HSTS` and `trust proxy = 1` in `production`. |
+| `DATABASE_PATH` | `./data/collabdocs.sqlite` | Persistent SQLite database path. Set to `/var/data/collabdocs.sqlite` on Render. Parent directories are created automatically. |
 | `MAX_UPLOAD_BYTES` | `1048576` | Max upload size in bytes for `.txt` and `.md` imports (default 1 MB). |
-| `CLIENT_DIST_PATH` | `./dist` | Optional path to the built Vite frontend bundle served in production. |
+| `CLIENT_DIST_PATH` | `./dist` | Optional path to the built Vite frontend bundle served by Express in production. |
+| `ALLOWED_ORIGINS` | *(empty)* | Optional comma-separated CORS origin allowlist. Leave empty for same-origin single-service deployments. |
 
-### Local Development
+## Development and Production Commands
 
-Runs both the Express API (`localhost:3001` with `tsx watch`) and Vite dev server (`localhost:5173` proxying `/api` to `3001`):
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Runs Express API (`localhost:3001`, `tsx watch`) and Vite dev server (`localhost:5173`, proxying `/api` to `3001`). |
+| `npm run dev:server` | Runs only the Express backend in watch mode. |
+| `npm run dev:client` | Runs only the Vite frontend dev server. |
+| `npm run build` | Builds both the Vite frontend (`dist/`) and server TypeScript output (`dist-server/`). |
+| `npm run build:client` | Builds only `dist/`. |
+| `npm run build:server` | Compiles only `dist-server/`. |
+| `npm start` | Starts the compiled production server (`node dist-server/server/index.js`), serving `/api/*` and the SPA bundle. |
 
-```bash
-npm run dev
-```
+For Render deployment, [`render.yaml`](./render.yaml) configures:
+- **Build command**: `npm ci --include=dev && npm run build` (required because `NODE_ENV=production` otherwise skips `devDependencies`)
+- **Start command**: `npm start`
+- **Health check path**: `/api/health`
+- **Persistent disk**: `collabdocs-sqlite-data` mounted at `/var/data` (`1 GB`, `plan: starter`)
 
-Open `http://localhost:5173`.
-
-### Production Build & Run (Single Web Service)
-
-```bash
-npm run build
-npm start
-```
-
-Open `http://localhost:3001`. The Express server serves both `/api/*` endpoints and the compiled SPA bundle in `dist/`, including client-side refresh support for `/docs/:id`.
-
-### Typecheck & Tests
+## Test and Quality Commands
 
 ```bash
 npm run typecheck
 npm test
+npm run test:watch
 ```
 
-## API Overview
+Verified locally:
+- `npm run typecheck`: `0` errors on both `tsconfig.json` and `tsconfig.server.json`.
+- `npm test`: `5/5` test files passed, `28/28` tests passed (`tests/api.test.ts`, `tests/fileImport.test.ts`, `tests/frontendUtils.test.ts`, `tests/regression.test.ts`, `tests/security.test.ts`).
+- `npm run build`: succeeded cleanly (`dist/assets/index-*.js` is `788.58 kB` minified / `244.74 kB` gzipped; Vite logs a chunk-size warning above 500 kB).
 
-All `/api/documents` endpoints require `X-Demo-User-Id` (or `X-Demo-User-Email`).
+## Supported File Upload Formats
 
-| Method & Path | Access | Description |
+- **Allowed**: `.txt` (plain UTF-8 text, literal characters preserved) and `.md` (headings `#`/`##`, bold `**...**`/`__...__`, italic `*...*`/`_..._`, `<u>...</u>` underline mapped directly to TipTap marks, bullet lists, and ordered lists).
+- **Limit**: `1 MB` (`1048576` bytes by default).
+- **Rejected**: Unsupported extensions (`.exe`, `.docx`, `.pdf`, double extensions like `.md.exe`), disallowed MIME types (`text/html`, images, etc.), empty/whitespace-only files, invalid UTF-8 bytes, null bytes, binary magic signatures (`%PDF-`, ELF, ZIP/DOCX), disallowed ASCII control bytes, and path-traversal filenames.
+
+## Demo Accounts and Limitations
+
+> **Important**: CollabDocs uses transparent **mock authentication** for assessment review. Switching users sends `X-Demo-User-Id` (or `X-Demo-User-Email`) to the API. There are no passwords, signed sessions, or cryptographic identity tokens. Do **not** expose real or sensitive user data behind this mechanism.
+
+Seeded demo accounts:
+
+| Name | Email | User ID |
 | --- | --- | --- |
-| `GET /api/health` | Public | Verifies API and live SQLite connectivity (`SELECT 1`). |
-| `GET /api/users` | Public | Lists seeded demo accounts for the account switcher. |
-| `GET /api/documents?q=` | Active user | Returns `{ owned, shared }`, optionally filtered by title, owner, or extracted plain text. |
-| `GET /api/documents/:id` | Owner / Editor / Viewer | Returns full document JSON and collaborator list. |
-| `POST /api/documents` | Active user | Creates a new document. Rejects mismatched client `ownerId` with `403`. |
-| `POST /api/documents/import` | Active user | Multipart upload (`file` field) converting `.txt` or `.md` into a new document. |
-| `PATCH /api/documents/:id` | Owner / Editor | Updates title and/or TipTap JSON content. Rejects viewers and ownership changes with `403`. |
-| `DELETE /api/documents/:id` | Owner only | Permanently deletes a document and cascades its share entries. |
-| `GET /api/documents/:id/shares` | Owner / Editor / Viewer | Returns document owner and collaborator list. |
-| `POST /api/documents/:id/share` | Owner only | Grants or updates `viewer` / `editor` access by demo user email. |
-| `DELETE /api/documents/:id/shares/:userId` | Owner only | Revokes a collaborator's access. |
+| Sonu Kumar | `sonu@example.com` | `user-sonu` |
+| Rahul Sharma | `rahul@example.com` | `user-rahul` |
 
-## Deploying on Render
+Starter documents seeded once on a fresh database (protected by an `app_meta` sentinel so deleting starter docs never resurrects them on restart):
+- **Q1 Product Roadmap**: Owned by Sonu, shared with Rahul as `editor`.
+- **Editorial Typography & Spacing Guidelines**: Owned by Sonu, shared with Rahul as `viewer`.
+- **API Review Checklist**: Owned by Rahul, shared with Sonu as `viewer`.
+- **Weekly Sync Draft**: Owned by Sonu (private).
 
-This repository includes a [`render.yaml`](./render.yaml) Blueprint for a single Node.js web service with a persistent disk for SQLite.
-
-1. Push this repository to GitHub (or GitLab).
-2. In Render, choose **New + > Blueprint** and select the repository (or create a **Web Service** manually with the settings below):
-   - **Runtime**: Node
-   - **Build Command**: `npm ci --include=dev && npm run build`
-   - **Start Command**: `npm start`
-   - **Health Check Path**: `/api/health`
-   - **Persistent Disk**: Mount path `/var/data`, size `1 GB` (note: Render persistent disks require a Starter or higher web service instance).
-   - **Environment Variables**:
-     - `NODE_ENV=production`
-     - `DATABASE_PATH=/var/data/collabdocs.sqlite`
-     - `MAX_UPLOAD_BYTES=1048576`
-3. Deploy and verify `https://<your-render-service>.onrender.com/api/health` returns `{"status":"ok","database":"connected",...}`.
-4. Confirm persistence by creating a document, restarting/redeploying the service, and refreshing the page.
-
-> If you deploy on a free tier without a persistent disk, SQLite data resets whenever the container restarts or spins down. Use the mounted disk path (`/var/data/collabdocs.sqlite`) for durable storage.
+Key limitations:
+- No real-time multi-cursor collaboration (concurrent saves use last-write-wins).
+- Single-node SQLite and in-memory rate limiting (not horizontally multi-replica safe).
+- Fixed demo accounts; sharing error messages list seeded demo emails for reviewer convenience.
+- `npm audit --omit=dev` reports `zod < 4.6.6` (`GHSA-mrhx-c7xc-m3w5`); breaking major upgrade to Zod v4 is deferred and mitigated via pre-Zod size/depth/node bounds.
 
 ## Documentation
 
-- [`ARCHITECTURE.md`](./ARCHITECTURE.md): System design, SQLite schema, permission matrix, tradeoffs, and known limitations.
-- [`AI_WORKFLOW.md`](./AI_WORKFLOW.md): AI tools used, what changed/rejected, and verification discipline.
-- [`SUBMISSION.md`](./SUBMISSION.md): Exact submission inventory, placeholders for live/video links, status, and next steps.
+- [`ARCHITECTURE.md`](./ARCHITECTURE.md): System design, structure, API contract, database schema, auth/authz, persistence/upload flows, and trade-offs.
+- [`AI_WORKFLOW.md`](./AI_WORKFLOW.md): AI tools used, prompts/workflow, code reviewed/modified, rejected suggestions, verification, and personal takeaways.
+- [`SECURITY_AUDIT.md`](./SECURITY_AUDIT.md): Security findings, severity, fixes, and remaining limitations.
+- [`TEST_REPORT.md`](./TEST_REPORT.md): QA regression scenarios, verified results, bugs fixed, and known gaps.
+- [`DEPLOYMENT_REPORT.md`](./DEPLOYMENT_REPORT.md): Render readiness audit, pre-push inventory, risks, and pending live verification checklist.
+- [`SUBMISSION.md`](./SUBMISSION.md): Deliverable links, placeholders, exact file inventory, and assessment summary.
